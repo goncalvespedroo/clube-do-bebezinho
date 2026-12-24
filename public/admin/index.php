@@ -25,11 +25,21 @@ function finish(?string $notice = null, string $query = ''): never
     exit;
 }
 
+function blockedMessage(int $secondsLeft): string
+{
+    $minutes = (int) ceil($secondsLeft / 60);
+
+    return 'Muitas senhas erradas seguidas. Espere ' . $minutes
+        . ($minutes === 1 ? ' minuto' : ' minutos') . ' e tente de novo.';
+}
+
 /** Returns the error message to display. A successful login redirects. */
 function handleLogin(): string
 {
-    if (!registerLoginAttempt()) {
-        return 'Muitas tentativas seguidas. Espere 15 minutos e tente de novo.';
+    $secondsLeft = registerAttempt('login');
+
+    if ($secondsLeft !== null) {
+        return blockedMessage($secondsLeft);
     }
 
     $hash = storedPasswordHash();
@@ -42,7 +52,7 @@ function handleLogin(): string
         return 'Senha incorreta. Confira e tente de novo.';
     }
 
-    clearLoginAttempts();
+    clearAttempts('login');
     openSession($hash);
     finish();
 }
@@ -62,20 +72,27 @@ function handleLinkChange(): string
 
 function handlePasswordChange(): string
 {
-    // Shares the login limit, so a forgotten open session cannot be used to guess the password.
-    if (!registerLoginAttempt()) {
-        return 'Muitas tentativas seguidas. Espere 15 minutos e tente de novo.';
-    }
-
+    $current = postText('current_password');
     $new = postText('new_password');
-    $error = newPasswordError(postText('current_password'), $new, postText('confirmation'));
+    $error = newPasswordError($current, $new, postText('confirmation'));
 
     if ($error !== null) {
         return $error;
     }
 
+    // Limited too, so a session left open cannot be used to guess the password.
+    $secondsLeft = registerAttempt('password_change');
+
+    if ($secondsLeft !== null) {
+        return blockedMessage($secondsLeft);
+    }
+
+    if (!password_verify($current, storedPasswordHash() ?? '')) {
+        return 'A senha atual não confere. Digite de novo.';
+    }
+
     $hash = savePassword($new);
-    clearLoginAttempts();
+    clearAttempts('password_change');
     openSession($hash);
     finish('Senha trocada! Use a nova senha da próxima vez.');
 }

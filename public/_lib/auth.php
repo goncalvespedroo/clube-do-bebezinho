@@ -82,8 +82,11 @@ function closeSession(): void
     session_regenerate_id(true);
 }
 
-/** IPv6 visitors own a whole /64, so the block applies to that prefix. */
-function visitorKey(): string
+/**
+ * Each scope ("login", "password_change") has its own count, so mistakes in one never block the other.
+ * IPv6 visitors own a whole /64, so the block applies to that prefix.
+ */
+function attemptKey(string $scope): string
 {
     $address = $_SERVER['REMOTE_ADDR'] ?? '';
     $packed = @inet_pton($address);
@@ -92,51 +95,47 @@ function visitorKey(): string
         $packed = substr($packed, 0, 8);
     }
 
-    return hash('sha256', $packed === false ? $address : $packed);
+    return hash('sha256', $scope . '|' . ($packed === false ? $address : $packed));
 }
 
 /**
  * Counts the attempt before the password check, so parallel requests cannot exceed the limit.
- * Returns false when the visitor is blocked.
+ * Returns the seconds left when the visitor is blocked, or null when the attempt may go on.
  */
-function registerLoginAttempt(): bool
+function registerAttempt(string $scope): ?int
 {
-    return withStorageLock(function (): bool {
+    return withStorageLock(function () use ($scope): ?int {
         $now = time();
         $attempts = array_filter(
             readJson('attempts.json') ?? [],
             fn ($entry) => is_array($entry) && ($entry['expiresAt'] ?? 0) > $now
         );
-        $key = visitorKey();
+        $key = attemptKey($scope);
         $count = $attempts[$key]['count'] ?? 0;
 
-        if ($count >= MAX_LOGIN_ATTEMPTS) {
-            return false;
+        if ($count >= MAX_PASSWORD_ATTEMPTS) {
+            return $attempts[$key]['expiresAt'] - $now;
         }
 
-        $attempts[$key] = ['count' => $count + 1, 'expiresAt' => $now + LOGIN_BLOCK_SECONDS];
+        $attempts[$key] = ['count' => $count + 1, 'expiresAt' => $now + BLOCK_SECONDS];
         writeJson('attempts.json', $attempts);
 
-        return true;
+        return null;
     });
 }
 
-function clearLoginAttempts(): void
+function clearAttempts(string $scope): void
 {
-    withStorageLock(function (): void {
+    withStorageLock(function () use ($scope): void {
         $attempts = readJson('attempts.json') ?? [];
-        unset($attempts[visitorKey()]);
+        unset($attempts[attemptKey($scope)]);
         writeJson('attempts.json', $attempts);
     });
 }
 
-/** Returns the message for the first problem found, or null when the new password is fine. */
+/** Problems that can be told without checking the current password. */
 function newPasswordError(string $current, string $new, string $confirmation): ?string
 {
-    if (!password_verify($current, storedPasswordHash() ?? '')) {
-        return 'A senha atual não confere. Digite de novo.';
-    }
-
     // Falls back to bytes when the text is not valid UTF-8.
     $length = preg_match_all('/./su', $new) ?: strlen($new);
 

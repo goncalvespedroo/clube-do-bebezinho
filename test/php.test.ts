@@ -267,7 +267,49 @@ describe("/admin/", () => {
       assert.match(visitor.html, /Senha incorreta/);
     }
     await visitor.login(firstPassword);
-    assert.match(visitor.html, /Muitas tentativas/);
+    assert.match(visitor.html, /Muitas senhas erradas seguidas\. Espere 15 minutos/);
+  });
+
+  it("does not count a refused new password as a wrong password", async () => {
+    const owner = new Visitor();
+    await owner.login(firstPassword);
+    for (let attempt = 0; attempt < 6; attempt++) {
+      await owner.submit("change_password", {
+        current_password: firstPassword,
+        new_password: "short",
+        confirmation: "short",
+      });
+      assert.match(owner.html, /pelo menos 10 caracteres/);
+    }
+
+    await owner.submit("change_password", {
+      current_password: firstPassword,
+      new_password: newPassword,
+      confirmation: newPassword,
+    });
+    assert.match(owner.html, /Senha trocada!/);
+  });
+
+  it("limits guesses of the current password without blocking the login", async () => {
+    const owner = new Visitor();
+    await owner.login(firstPassword);
+    const change = (current_password: string) =>
+      owner.submit("change_password", {
+        current_password,
+        new_password: newPassword,
+        confirmation: newPassword,
+      });
+
+    for (let attempt = 0; attempt < 5; attempt++) {
+      await change("wrong-password");
+      assert.match(owner.html, /senha atual não confere/);
+    }
+    await change(firstPassword);
+    assert.match(owner.html, /Muitas senhas erradas/);
+
+    await owner.submit("logout", {});
+    await owner.login(firstPassword);
+    assert.match(owner.html, /Link do grupo/);
   });
 
   it("sends a hardened session cookie and leaves after logout", async () => {
