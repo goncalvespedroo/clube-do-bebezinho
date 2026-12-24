@@ -56,7 +56,7 @@ export const site: SiteConfig = {
   benefits: [
     {
       icon: "coupon",
-      title: "Cupons de até 70% OFF",
+      title: "Cupons todos os dias",
       text: "Enxoval, fraldas, berço, carrinho e mais.",
     },
     {
