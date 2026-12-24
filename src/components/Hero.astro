@@ -1,0 +1,33 @@
+---
+import { site } from "../config/site.ts";
+import FlameIcon from "./FlameIcon.astro";
+import LoopDoodle from "./LoopDoodle.astro";
+
+const { badge, headline, logoAlt } = site;
+---
+
+<p class="font-display relative z-20 flex items-center gap-2 rounded-full bg-(image:--brand-badge) px-[min(14px,3.6vw)] pt-[7px] pb-[5px] text-[clamp(12.5px,3.9vw,20px)] leading-[1.3] font-bold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.28),0_4px_10px_rgba(149,80,42,0.22)] desktop:text-[18px]">
+  <FlameIcon id="flame-left" />
+  <span>{badge}</span>
+  <FlameIcon id="flame-right" />
+</p>
+
+<div class="relative -mx-5 mt-3 flex items-center justify-center gap-1.5 self-stretch">
+  <LoopDoodle />
+  <img
+    src="/images/logo.webp"
+    alt={logoAlt}
+    width="560"
+    height="560"
+    fetchpriority="high"
+    class="bg-bg aspect-square h-auto w-[clamp(200px,58vw,280px)] flex-none rounded-full desktop:w-[250px]"
+  />
+  <LoopDoodle mirrored />
+</div>
+
+<h1 class="font-display mt-3 text-[clamp(20px,7vw,41px)] leading-none font-extrabold desktop:text-[37px]">
+  {`${headline.before} `}
+  <span class="text-accent align-[-0.06em] text-[1.65em] leading-[0.85]">{headline.highlight}</span>
+  <br />
+  {headline.after}
+</h1>

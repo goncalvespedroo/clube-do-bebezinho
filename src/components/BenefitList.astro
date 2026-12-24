@@ -1,0 +1,28 @@
+---
+import { site, type Benefit } from "../config/site.ts";
+
+const iconPaths: Record<Benefit["icon"], string> = {
+  coupon: "M3 6h18v4a2 2 0 0 0 0 4v4H3v-4a2 2 0 0 0 0-4zM9.5 14.5l5-5M9.6 9.7v.01M14.4 14.3v.01",
+  bell: "M6 17V11a6 6 0 0 1 12 0v6l1.5 1.5h-15zM10 21h4M12 5V3M2.5 9q.3-3 2.5-5M21.5 9q-.3-3-2.5-5",
+};
+---
+
+<ul class="mt-[18px] flex flex-col gap-3 self-stretch text-left">
+  {site.benefits.map(({ icon, title, text }) => (
+    <li class="border-line bg-surface flex items-center gap-4 rounded-[20px] border px-4 py-[15px]">
+      <svg
+        aria-hidden="true"
+        viewBox="0 0 24 24"
+        class="stroke-accent size-7 flex-none fill-none stroke-[1.8] [stroke-linecap:round] [stroke-linejoin:round]"
+      >
+        <path d={iconPaths[icon]} />
+      </svg>
+      <div class="min-w-0">
+        <h2 class="text-[clamp(17px,4.2vw,18px)] desktop:text-[17px] leading-6 font-bold">
+          {title}
+        </h2>
+        <p class="text-muted mt-[3px] text-[16px] font-normal text-balance">{text}</p>
+      </div>
+    </li>
+  ))}
+</ul>

@@ -1,0 +1,33 @@
+@import "tailwindcss";
+@import "../../public/styles/brand.css";
+
+@theme inline {
+  --color-bg: var(--brand-bg);
+  --color-surface: var(--brand-surface);
+  --color-ink: var(--brand-ink);
+  --color-muted: var(--brand-muted);
+  --color-accent: var(--brand-accent);
+  --color-line: var(--brand-line);
+  --color-cloud: var(--brand-cloud);
+  --color-cloud-shade: var(--brand-cloud-shade);
+  --color-cta: var(--brand-cta);
+  --font-display: var(--brand-font-display);
+  --font-body: var(--brand-font-body);
+  --breakpoint-desktop: 900px;
+}
+
+@layer base {
+  body {
+    background: var(--brand-bg);
+    color: var(--brand-ink);
+    font-family: var(--brand-font-body);
+    font-size: 16px;
+    font-weight: 600;
+    line-height: 1.35;
+  }
+
+  :focus-visible {
+    outline: 4px solid var(--brand-ink);
+    outline-offset: 3px;
+  }
+}

@@ -1,0 +1,51 @@
+---
+import { site } from "../config/site.ts";
+
+const { marketplaces } = site;
+const names = new Intl.ListFormat("pt-BR").format(marketplaces.map(({ name }) => name));
+// Repeated so one half of the track is always wider than the strip.
+const items = [...marketplaces, ...marketplaces, ...marketplaces];
+const halves = ["first", "second"];
+---
+
+<div
+  role="img"
+  aria-label={`Ofertas de: ${names}`}
+  class="marquee mt-[22px] self-stretch overflow-hidden py-0.5"
+>
+  <div class="track flex w-max">
+    {halves.map(() => (
+      <div class="flex flex-none items-center gap-[42px] pr-[42px]">
+        {items.map(({ logo, width, height }) => (
+          <img src={logo} alt="" width={width} height={height} class="max-w-none flex-none" />
+        ))}
+      </div>
+    ))}
+  </div>
+</div>
+
+<style>
+  .marquee {
+    mask-image: linear-gradient(90deg, transparent, #000 9%, #000 91%, transparent);
+  }
+
+  .track {
+    animation: slide 27s linear infinite;
+  }
+
+  .marquee:hover .track {
+    animation-play-state: paused;
+  }
+
+  @keyframes slide {
+    to {
+      transform: translateX(-50%);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .track {
+      animation: none;
+    }
+  }
+</style>

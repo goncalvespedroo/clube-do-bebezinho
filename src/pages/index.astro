@@ -1,0 +1,27 @@
+---
+import BenefitList from "../components/BenefitList.astro";
+import CloudCorner from "../components/CloudCorner.astro";
+import GroupNote from "../components/GroupNote.astro";
+import Hero from "../components/Hero.astro";
+import JoinButton from "../components/JoinButton.astro";
+import MarketplaceMarquee from "../components/MarketplaceMarquee.astro";
+import MemberCount from "../components/MemberCount.astro";
+import SiteFooter from "../components/SiteFooter.astro";
+import Base from "../layouts/Base.astro";
+---
+
+<Base>
+  <div class="relative flex min-h-svh flex-col overflow-x-clip">
+    <CloudCorner side="left" />
+    <CloudCorner side="right" />
+    <main class="relative mx-auto flex w-full max-w-[560px] grow flex-col items-center px-5 pt-3.5 pb-[30px] text-center desktop:max-w-[520px] desktop:pt-7 desktop:pb-[23px]">
+      <Hero />
+      <JoinButton />
+      <MemberCount />
+      <MarketplaceMarquee />
+      <BenefitList />
+      <GroupNote />
+    </main>
+    <SiteFooter />
+  </div>
+</Base>

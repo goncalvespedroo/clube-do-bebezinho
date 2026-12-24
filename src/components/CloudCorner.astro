@@ -1,0 +1,26 @@
+---
+interface Props {
+  side: "left" | "right";
+}
+
+const { side } = Astro.props;
+---
+
+<svg
+  aria-hidden="true"
+  viewBox="0 0 150 105"
+  class:list={[
+    "absolute top-0 w-[min(34vw,300px)] overflow-visible desktop:w-[min(27vw,320px)]",
+    side === "left" ? "left-0" : "right-0 -scale-x-100",
+  ]}
+>
+  <g class="fill-cloud-shade">
+    <circle cx="24" cy="66" r="34"></circle>
+    <circle cx="76" cy="52" r="30"></circle>
+    <circle cx="118" cy="30" r="28"></circle>
+  </g>
+  <path
+    class="fill-cloud drop-shadow-[0_3px_4px_rgba(205,135,80,0.32)]"
+    d="M0 0H138A24 24 0 0 1 96 38 27 27 0 0 1 50 56 31 31 0 0 1 0 74z"
+  ></path>
+</svg>
