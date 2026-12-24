@@ -90,20 +90,36 @@ input {
 }
 
 .password input {
-  padding-right: 100px;
+  padding-right: 60px;
 }
 
 .password button {
+  display: grid;
   position: absolute;
   inset: 2px 2px 2px auto;
-  min-width: 92px;
+  width: 52px;
+  place-items: center;
+  padding: 0;
   border: 0;
   border-radius: 12px;
   background: none;
   color: var(--brand-ink);
-  font: 700 16px/1 var(--brand-font-body);
-  text-decoration: underline;
   cursor: pointer;
+}
+
+.password svg {
+  width: 26px;
+  height: 26px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.password button[data-visible="true"] .eye-closed,
+.password button:not([data-visible="true"]) .eye-open {
+  display: none;
 }
 
 .password button[hidden] {

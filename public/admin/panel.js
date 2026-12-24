@@ -1,11 +1,11 @@
-// Reveals the "Mostrar" buttons, which stay hidden when JavaScript is off.
+// Reveals the eye buttons, which stay hidden when JavaScript is off.
 for (const button of document.querySelectorAll("[data-toggle-password]")) {
   const input = document.getElementById(button.getAttribute("aria-controls"));
 
   const setVisible = (isVisible) => {
     const action = isVisible ? "Ocultar" : "Mostrar";
     input.type = isVisible ? "text" : "password";
-    button.textContent = action;
+    button.dataset.visible = String(isVisible);
     button.setAttribute("aria-label", `${action}: ${button.dataset.togglePassword}`);
   };
 

@@ -2,6 +2,13 @@
 
 declare(strict_types=1);
 
+/** Closed eye while the password is hidden, open eye while it is visible. */
+const EYE_ICONS = '<svg class="eye-closed" viewBox="0 0 24 24" aria-hidden="true">'
+    . '<path d="M2.5 9.5c2.2 3.3 5.5 5 9.5 5s7.3-1.7 9.5-5M12 14.5V18M7.2 13.6 5.6 16.7M16.8 13.6l1.6 3.1M3.9 11.3 2 13.5M20.1 11.3l1.9 2.2"/></svg>'
+    . '<svg class="eye-open" viewBox="0 0 24 24" aria-hidden="true">'
+    . '<path d="M2.5 12C4.7 8 8 6 12 6s7.3 2 9.5 6c-2.2 4-5.5 6-9.5 6s-7.3-2-9.5-6z"/>'
+    . '<circle cx="12" cy="12" r="3"/></svg>';
+
 function hiddenFields(string $action): string
 {
     return '<input type="hidden" name="action" value="' . e($action) . '">'
@@ -18,7 +25,7 @@ function passwordField(string $name, string $label, string $autocomplete, string
         . '" autocomplete="' . $autocomplete . '" autocapitalize="none" spellcheck="false" required'
         . $describedBy . '>'
         . '<button type="button" data-toggle-password="' . e($label) . '" aria-controls="' . $name
-        . '" hidden>Mostrar</button></div>';
+        . '" hidden>' . EYE_ICONS . '</button></div>';
 }
 
 function logoutForm(): string
