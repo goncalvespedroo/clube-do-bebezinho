@@ -50,6 +50,8 @@ export const site: SiteConfig = {
       height: 40,
     },
     { name: "Amazon", logo: "/images/marketplaces/amazon.webp", width: 66, height: 22 },
+    { name: "Magalu", logo: "/images/marketplaces/magalu.webp", width: 80, height: 24 },
+    { name: "TikTok Shop", logo: "/images/marketplaces/tiktok-shop.svg", width: 111, height: 20 },
   ],
   benefits: [
     {

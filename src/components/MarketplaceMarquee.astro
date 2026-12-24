@@ -4,7 +4,10 @@ import { site } from "../config/site.ts";
 const { marketplaces } = site;
 const names = new Intl.ListFormat("pt-BR").format(marketplaces.map(({ name }) => name));
 // Repeated so one half of the track is always wider than the strip.
-const items = [...marketplaces, ...marketplaces, ...marketplaces];
+const repeats = Math.ceil(8 / marketplaces.length);
+const items = Array.from({ length: repeats }, () => marketplaces).flat();
+// Grows with the list, so adding a logo does not change the speed.
+const duration = `${items.length * 3.2}s`;
 const halves = ["first", "second"];
 ---
 
@@ -13,7 +16,7 @@ const halves = ["first", "second"];
   aria-label={`Ofertas de: ${names}`}
   class="marquee mt-[22px] self-stretch overflow-hidden py-0.5"
 >
-  <div class="track flex w-max">
+  <div class="track flex w-max" style={`animation-duration: ${duration}`}>
     {halves.map(() => (
       <div class="flex flex-none items-center gap-[42px] pr-[42px]">
         {items.map(({ logo, width, height }) => (
@@ -30,7 +33,7 @@ const halves = ["first", "second"];
   }
 
   .track {
-    animation: slide 27s linear infinite;
+    animation: slide linear infinite;
   }
 
   .marquee:hover .track {
