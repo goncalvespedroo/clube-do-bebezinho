@@ -1,0 +1,5 @@
+dist
+.astro
+storage
+package-lock.json
+CLAUDE.md

@@ -1,0 +1,178 @@
+# CLAUDE.md: landing page de grupo de ofertas
+
+Template base para landing pages de grupos de achadinhos/ofertas no WhatsApp. O público chega por tráfego pago, quase sempre pelo celular. A página tem um único objetivo: **fazer a pessoa tocar no botão e entrar no grupo**.
+
+Cada cliente recebe uma cópia deste template, personalizada sob demanda. Site, domínio e hospedagem ficam na posse do cliente.
+
+## Stack
+
+- **Astro + Tailwind CSS**: geram HTML estático.
+- **PHP puro**: só em `/entrar` e `/admin`. Sem framework e sem Composer.
+- **Arquivos JSON** na hospedagem do cliente guardam o link e a senha. Sem banco de dados e sem serviço externo.
+- **Hospedagem**: compartilhada com PHP (referência: Hostinger, painel hPanel).
+
+Não adicionar React, Vue, biblioteca de animação, banco de dados ou outra dependência sem o Pedro aprovar.
+
+## Fluxo principal
+
+1. O anúncio aponta para a página. Esse endereço nunca muda.
+2. A pessoa toca no botão, o pixel dispara `Lead` e o navegador segue para `/entrar/`.
+3. `/entrar/` lê o link salvo em `storage/link.json` e redireciona para o convite.
+4. Para trocar o convite, a cliente entra em `/admin/`, cola o link novo e salva. A troca vale na hora, sem build nem deploy.
+
+## Estrutura
+
+```text
+src/
+  config/site.ts        # textos, marketplaces, pixel, membros, SEO
+  components/           # Hero, JoinButton, MarketplaceMarquee, MemberCount
+  layouts/Base.astro    # head, metadados, pixel
+  pages/index.astro
+  styles/global.css     # Tailwind e tokens de cor
+public/
+  images/               # logo, og-image, marketplaces
+  entrar/index.php      # redirecionamento
+  admin/index.php       # login, troca de link, troca de senha
+  _lib/                 # funções PHP compartilhadas, acesso web bloqueado
+storage/                # FORA da pasta pública e do Git
+  link.json
+  auth.json
+storage.example/        # modelos sem dados reais
+```
+
+Na hospedagem, o conteúdo de `dist/` vai para `public_html/`, e `storage/` fica **ao lado** de `public_html/`, nunca dentro. Assim o caminho relativo é o mesmo no local e em produção.
+
+## Regras de código
+
+- Código, nomes de arquivos e variáveis em inglês. Exceção: rotas públicas (`/entrar`). Textos da interface em português do Brasil.
+- Conteúdo que varia por cliente fica em `src/config/site.ts`. Nunca chumbar texto, ID de pixel ou dados do cliente dentro de componente.
+- Cores ficam como tokens em `global.css`. A base é neutra; **o Pedro define as cores ao montar cada página**. Se ele não disse quais, perguntar.
+- Componentes pequenos, com uma responsabilidade cada. Não criar abstração para uso futuro.
+- O convite do grupo não vai em `site.ts`: ele existe só em `storage/link.json`.
+
+## Página
+
+Ordem dos blocos:
+
+1. Logo ou foto do grupo
+2. Headline forte
+3. Copy curta
+4. Botão grande de entrar no grupo
+5. Número de membros (opcional)
+6. Faixa rolando com os marketplaces em que a pessoa trabalha
+
+### Mobile first
+
+- Projetar em 360 px e só depois adaptar para telas maiores.
+- **Tudo em uma tela só**: no celular, a página inteira cabe sem rolar, do logo à faixa de marketplaces. Ninguém precisa descer para tocar no botão.
+- Usar `100svh` como altura de referência, para a barra do navegador não cobrir o conteúdo.
+- Testar em 360 × 640, inclusive nos navegadores internos do Instagram e do Facebook, que têm menos altura útil.
+- Se não couber, encurtar a copy, reduzir a logo e os espaços ou desligar o número de membros. Nunca reduzir o botão nem o texto abaixo dos mínimos.
+- Nunca travar a rolagem com `overflow: hidden`: com fonte ampliada ou celular deitado, o conteúdo precisa continuar acessível.
+- Botão com pelo menos 48 px de altura e largura quase total no celular.
+- Sem rolagem horizontal. Corpo de texto com pelo menos 16 px.
+
+### Faixa de marketplaces
+
+- Animação só com CSS, em loop contínuo.
+- Parar a animação com `prefers-reduced-motion`.
+- Mostrar só marketplaces em que o cliente trabalha de fato, sem sugerir que a página é oficial deles.
+
+### Número de membros
+
+- Desligado por padrão; ligado pela config.
+- Usar apenas número real, informado pelo cliente. Nunca inventar membros, depoimentos, vagas restantes ou contagem regressiva.
+
+## Pixel
+
+- O ID do Meta Pixel vem de `site.ts`. Sem ID, nenhum script do pixel é carregado.
+- `PageView` ao carregar a página.
+- `Lead` no clique do botão, uma vez por clique.
+- Depois do evento, esperar cerca de 300 ms antes de navegar, para o envio não se perder.
+- O botão é um link real (`<a href="/entrar/">`). Se o pixel ou o JavaScript falhar, ele continua funcionando.
+- Nunca redirecionar para o grupo sem clique.
+
+## `/entrar/`
+
+- Ler `storage/link.json`, validar a URL e responder com `302` e `Cache-Control: no-store`.
+- Aceitar apenas `https` e domínios da lista permitida, definida em um só lugar de `_lib/`: `chat.whatsapp.com` e o domínio do convite inteligente usado pelo cliente. Comparar o host exato, nunca com "contém".
+- Se o arquivo sumir, estiver corrompido ou tiver link inválido, mostrar uma página de aviso amigável em português, sem erro técnico.
+- Nunca aceitar o destino por parâmetro na URL.
+
+Formato de `link.json`:
+
+```json
+{ "url": "https://chat.whatsapp.com/EXEMPLO", "updatedAt": "2026-01-01T12:00:00-03:00" }
+```
+
+## `/admin/`
+
+Pensado para uma pessoa leiga, usando o celular. Três telas:
+
+1. **Login**: uma senha só, sem usuário.
+2. **Link do grupo**: mostra o link atual, um campo para o novo e o botão Salvar. Confirma o sucesso com clareza e oferece "Testar link".
+3. **Trocar senha**: senha atual, nova senha e confirmação.
+
+Regras:
+
+- Validar o link com a mesma função usada em `/entrar/`. Link inválido não substitui o atual.
+- Mensagens dizem o que houve e o que fazer, sem termo técnico.
+- Senha esquecida: o hash é trocado manualmente em `storage/auth.json` pelo painel da hospedagem. Não há recuperação por e-mail.
+
+## Segurança
+
+- Senha guardada só como hash (`password_hash` / `password_verify`), com mínimo de 10 caracteres. Nunca em texto puro, no Git ou em log.
+- Sem senha padrão: cada cliente começa com uma senha única, que troca no primeiro acesso.
+- Limitar tentativas de login, com bloqueio temporário após erros seguidos.
+- Sessão com cookie `HttpOnly`, `Secure` e `SameSite=Strict`; renovar o ID no login e expirar por inatividade.
+- Trocar a senha encerra as outras sessões.
+- Token CSRF em todo formulário e escape de tudo que for exibido (`htmlspecialchars`).
+- Gravar JSON de forma atômica: arquivo temporário e depois `rename`, com trava.
+- HTTPS obrigatório. `/admin/` com `noindex` e sem link na página pública.
+- `display_errors` desligado em produção.
+- `storage/` no `.gitignore`.
+
+## Prévia do link e SEO
+
+- `og:title` e `title`: o título que o Pedro definir.
+- `og:image`: a logo do cliente em imagem de 1200 × 630, com URL absoluta e arquivo leve.
+- Preencher também `og:description`, `og:url`, `description`, favicon e `lang="pt-BR"`.
+- Conferir a prévia enviando o link no WhatsApp antes da entrega.
+
+## Performance e acessibilidade
+
+- Metas no celular: Lighthouse Performance ≥ 95 sem o pixel, LCP < 2,5 s, CLS < 0,1.
+- Página com menos de 500 KB, sem contar o pixel.
+- Imagens em AVIF ou WebP (exceto a `og:image`, em JPG ou PNG), com largura e altura definidas.
+- No máximo uma família de fonte, hospedada no próprio site.
+- Contraste AA, foco visível, `alt` nas imagens e HTML semântico.
+
+## Comandos
+
+```bash
+npm install
+npm run dev                          # só a página; PHP não roda aqui
+npm run build
+php -S localhost:8000 -t dist        # testa página, /entrar/ e /admin/
+```
+
+## Deploy
+
+1. Rodar o build e testar com o servidor PHP local.
+2. Enviar o conteúdo de `dist/` para `public_html/`.
+3. **Só na primeira vez**, criar `storage/` ao lado de `public_html/`, com o link e o hash da senha.
+4. Nos deploys seguintes, **nunca sobrescrever nem apagar `storage/`**: isso desfaria a troca de link ou de senha da cliente.
+
+## Pronto para entregar quando
+
+- [ ] No celular, a página inteira cabe na tela sem rolar
+- [ ] O botão leva ao grupo certo no Android e no iPhone
+- [ ] `PageView` e `Lead` aparecem no Gerenciador de Eventos da Meta
+- [ ] A troca de link pelo `/admin/` vale na hora
+- [ ] Link inválido é recusado e o anterior continua valendo
+- [ ] Sem `link.json`, `/entrar/` mostra o aviso
+- [ ] A troca de senha funciona e a senha antiga deixa de entrar
+- [ ] `storage/` não abre pelo navegador
+- [ ] A prévia no WhatsApp mostra logo e título corretos
+- [ ] As metas de performance foram medidas
+- [ ] A cliente trocou o link sozinha uma vez, pelo celular

@@ -1,0 +1,20 @@
+import js from "@eslint/js";
+import { defineConfig } from "eslint/config";
+import astro from "eslint-plugin-astro";
+import tseslint from "typescript-eslint";
+
+export default defineConfig(
+  { ignores: ["dist/", ".astro/", "storage/"] },
+  js.configs.recommended,
+  ...tseslint.configs.strict,
+  ...astro.configs.recommended,
+  {
+    // Vendor snippet, kept as published by Meta.
+    files: ["**/MetaPixel.astro", "**/MetaPixel.astro/**"],
+    rules: {
+      "@typescript-eslint/no-unused-expressions": "off",
+      "prefer-rest-params": "off",
+      "prefer-spread": "off",
+    },
+  },
+);
