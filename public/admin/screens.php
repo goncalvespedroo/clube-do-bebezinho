@@ -15,14 +15,19 @@ function hiddenFields(string $action): string
         . '<input type="hidden" name="csrf" value="' . e($_SESSION['csrf']) . '">';
 }
 
-function passwordField(string $name, string $label, string $autocomplete, string $hint = ''): string
-{
+function passwordField(
+    string $name,
+    string $label,
+    string $placeholder,
+    string $autocomplete,
+    string $hint = ''
+): string {
     $describedBy = $hint === '' ? '' : ' aria-describedby="' . $name . '_hint"';
     $hintHtml = $hint === '' ? '' : '<p class="hint" id="' . $name . '_hint">' . e($hint) . '</p>';
 
     return '<label for="' . $name . '">' . e($label) . '</label>' . $hintHtml
         . '<div class="password"><input type="password" id="' . $name . '" name="' . $name
-        . '" autocomplete="' . $autocomplete . '" autocapitalize="none" spellcheck="false" required'
+        . '" placeholder="' . e($placeholder) . '" autocomplete="' . $autocomplete . '" autocapitalize="none" spellcheck="false" required'
         . $describedBy . '>'
         . '<button type="button" data-toggle-password="' . e($label) . '" aria-controls="' . $name
         . '" hidden>' . EYE_ICONS . '</button></div>';
@@ -39,7 +44,7 @@ function renderLoginScreen(?string $error): void
     renderPage('Entrar no painel', '<section class="card"><h1>Painel do grupo</h1>'
         . alertBox($error, 'error')
         . '<form method="post" action="/admin/">' . hiddenFields('login')
-        . passwordField('password', 'Senha', 'current-password')
+        . passwordField('password', 'Senha', 'Digite sua senha', 'current-password')
         . '<button class="button" type="submit">Entrar</button></form></section>');
 }
 
@@ -70,19 +75,21 @@ function renderPasswordScreen(?string $error, bool $isFirstAccess): void
     $intro = $isFirstAccess
         ? '<p>Este é o seu primeiro acesso. Crie uma senha só sua para continuar.</p>'
         : '';
+    $currentPlaceholder = $isFirstAccess ? 'Digite a senha recebida' : 'Digite a senha atual';
     $back = $isFirstAccess ? '' : '<a class="text-link" href="/admin/">Voltar</a>';
 
     renderPage('Trocar senha', '<section class="card"><h1>Trocar senha</h1>' . $intro
         . alertBox($error, 'error')
         . '<form method="post" action="/admin/?screen=password">' . hiddenFields('change_password')
-        . passwordField('current_password', 'Senha atual', 'current-password')
+        . passwordField('current_password', 'Senha atual', $currentPlaceholder, 'current-password')
         . passwordField(
             'new_password',
             'Nova senha',
+            'Crie uma nova senha',
             'new-password',
             'Use pelo menos ' . MIN_PASSWORD_LENGTH . ' caracteres.'
         )
-        . passwordField('confirmation', 'Repita a nova senha', 'new-password')
+        . passwordField('confirmation', 'Repita a nova senha', 'Digite a mesma senha', 'new-password')
         . '<button class="button" type="submit">Salvar nova senha</button></form></section>'
         . '<nav>' . $back . logoutForm() . '</nav>');
 }
