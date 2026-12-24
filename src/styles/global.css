@@ -14,6 +14,8 @@
   --font-display: var(--brand-font-display);
   --font-body: var(--brand-font-body);
   --breakpoint-desktop: 900px;
+  /* Below desktop the whole page fits one screen: spaces follow the screen height. */
+  --spacing-gap: clamp(6px, 1.7svh, 16px);
 }
 
 @layer base {

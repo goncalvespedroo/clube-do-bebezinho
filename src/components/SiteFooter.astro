@@ -4,15 +4,33 @@ import { site } from "../config/site.ts";
 const year = new Date().getFullYear();
 ---
 
-<footer class="text-muted px-5 pt-12 pb-5 text-center text-[14px]">
+<footer class="text-muted px-5 text-center text-[12.5px] desktop:text-[14px]">
   © {year} {site.name}
 </footer>
 
 <style>
   footer {
+    --scallop: 36px;
+    --height: calc(var(--scallop) * 0.6);
+    padding-top: calc(var(--height) + 4px);
+    padding-bottom: 6px;
     background:
-      radial-gradient(circle at 50% 40px, var(--brand-peach) 39px, transparent 40px) 50% 0 / 66px
-        40px repeat-x,
-      linear-gradient(var(--brand-peach), var(--brand-peach)) 0 32px / 100% 100% no-repeat;
+      radial-gradient(
+          circle at 50% var(--height),
+          var(--brand-peach) calc(var(--height) - 1px),
+          transparent var(--height)
+        )
+        50% 0 / var(--scallop) var(--height) repeat-x,
+      linear-gradient(var(--brand-peach), var(--brand-peach)) 0 calc(var(--height) * 0.8) / 100%
+        100% no-repeat;
+  }
+
+  @media (min-width: 900px) {
+    footer {
+      --scallop: 66px;
+      --height: 40px;
+      padding-top: 48px;
+      padding-bottom: 20px;
+    }
   }
 </style>

@@ -7,21 +7,23 @@ const iconPaths: Record<Benefit["icon"], string> = {
 };
 ---
 
-<ul class="mt-[18px] flex flex-col gap-3 self-stretch text-left">
+<ul class="mt-gap flex flex-col gap-2 desktop:mt-[18px] desktop:gap-3 self-stretch text-left">
   {site.benefits.map(({ icon, title, text }) => (
-    <li class="border-line bg-surface flex items-center gap-4 rounded-[20px] border px-4 py-[15px]">
+    <li class="border-line bg-surface flex items-center gap-2.5 rounded-[16px] border px-3 py-2 desktop:gap-4 desktop:rounded-[20px] desktop:px-4 desktop:py-[15px]">
       <svg
         aria-hidden="true"
         viewBox="0 0 24 24"
-        class="stroke-accent size-7 flex-none fill-none stroke-[1.8] [stroke-linecap:round] [stroke-linejoin:round]"
+        class="stroke-accent size-6 desktop:size-7 flex-none fill-none stroke-[1.8] [stroke-linecap:round] [stroke-linejoin:round]"
       >
         <path d={iconPaths[icon]} />
       </svg>
       <div class="min-w-0">
-        <h2 class="text-[clamp(17px,4.2vw,18px)] desktop:text-[17px] leading-6 font-bold">
+        <h2 class="text-[clamp(15px,4.2vw,18px)] leading-5 desktop:text-[17px] desktop:leading-6 font-bold">
           {title}
         </h2>
-        <p class="text-muted mt-[3px] text-[16px] font-normal text-balance">{text}</p>
+        <p class="text-muted text-[clamp(13.5px,3.75vw,16px)] desktop:mt-[3px] font-normal text-balance">
+          {text}
+        </p>
       </div>
     </li>
   ))}
