@@ -1,0 +1,30 @@
+/* Brand fonts and color tokens, shared by the landing page and the PHP screens. */
+@font-face {
+  font-family: "Baloo 2";
+  font-weight: 700 800;
+  font-display: swap;
+  src: url("/fonts/baloo-2-latin.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Nunito";
+  font-weight: 400 700;
+  font-display: swap;
+  src: url("/fonts/nunito-latin.woff2") format("woff2");
+}
+
+:root {
+  --brand-bg: #fef9f6;
+  --brand-surface: #ffffff;
+  --brand-ink: #471905;
+  --brand-muted: #6d432e;
+  --brand-accent: #b06030;
+  --brand-line: #f1dfd0;
+  --brand-peach: #fbeadb;
+  --brand-cloud: #fffaf6;
+  --brand-cloud-shade: #fdeee1;
+  --brand-cta: #1fa953;
+  --brand-badge: linear-gradient(#b56a3a, #a2592b 55%, #95502a);
+  --brand-font-display: "Baloo 2", "Nunito", sans-serif;
+  --brand-font-body: "Nunito", system-ui, sans-serif;
+}
