@@ -16,7 +16,7 @@ function sendPageHeaders(): void
     header('Referrer-Policy: same-origin');
     header(
         "Content-Security-Policy: default-src 'none'; style-src 'self'; font-src 'self'; "
-        . "img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
+        . "img-src 'self'; script-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
     );
 }
 
@@ -35,6 +35,7 @@ function renderPage(string $title, string $body): void
   <link rel="icon" type="image/png" href="/images/favicon.png">
   <link rel="stylesheet" href="/styles/brand.css">
   <link rel="stylesheet" href="/styles/panel.css">
+  <script src="/admin/panel.js" defer></script>
 </head>
 <body>
   <main>

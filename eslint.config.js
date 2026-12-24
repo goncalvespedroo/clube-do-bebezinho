@@ -9,6 +9,10 @@ export default defineConfig(
   ...tseslint.configs.strict,
   ...astro.configs.recommended,
   {
+    files: ["public/admin/panel.js"],
+    languageOptions: { globals: { document: "readonly" } },
+  },
+  {
     // Vendor snippet, kept as published by Meta.
     files: ["**/MetaPixel.astro", "**/MetaPixel.astro/**"],
     rules: {

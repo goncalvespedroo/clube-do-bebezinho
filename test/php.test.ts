@@ -211,6 +211,18 @@ describe("/admin/", () => {
     assert.match(owner.html, /Senha trocada!/);
   });
 
+  it("offers to show every password, with the script allowed by the page policy", async () => {
+    const owner = new Visitor();
+    const response = await owner.open();
+    assert.match(response.headers.get("content-security-policy") ?? "", /script-src 'self'/);
+    assert.match(owner.html, /src="\/admin\/panel\.js"/);
+    assert.equal(owner.html.match(/data-toggle-password/g)?.length, 1);
+
+    await owner.login(firstPassword);
+    await owner.open("/admin/?screen=password");
+    assert.equal(owner.html.match(/data-toggle-password/g)?.length, 3);
+  });
+
   it("explains why a new password was refused", async () => {
     const owner = new Visitor();
     await owner.login(firstPassword);

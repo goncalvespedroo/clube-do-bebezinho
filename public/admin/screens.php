@@ -14,8 +14,11 @@ function passwordField(string $name, string $label, string $autocomplete, string
     $hintHtml = $hint === '' ? '' : '<p class="hint" id="' . $name . '_hint">' . e($hint) . '</p>';
 
     return '<label for="' . $name . '">' . e($label) . '</label>' . $hintHtml
-        . '<input type="password" id="' . $name . '" name="' . $name . '" autocomplete="'
-        . $autocomplete . '" required' . $describedBy . '>';
+        . '<div class="password"><input type="password" id="' . $name . '" name="' . $name
+        . '" autocomplete="' . $autocomplete . '" autocapitalize="none" spellcheck="false" required'
+        . $describedBy . '>'
+        . '<button type="button" data-toggle-password="' . e($label) . '" aria-controls="' . $name
+        . '" hidden>Mostrar</button></div>';
 }
 
 function logoutForm(): string
