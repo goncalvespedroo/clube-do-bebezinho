@@ -1,0 +1,123 @@
+<?php
+
+declare(strict_types=1);
+
+require dirname(__DIR__) . '/_lib/bootstrap.php';
+require __DIR__ . '/screens.php';
+
+const UNEXPECTED_ERROR = 'Não foi possível concluir agora. Tente de novo. Se continuar, avise quem cuida da sua página.';
+
+function postText(string $name): string
+{
+    $value = $_POST[$name] ?? '';
+
+    return is_string($value) ? $value : '';
+}
+
+/** Redirecting after a successful POST keeps a page refresh from sending the form again. */
+function finish(?string $notice = null, string $query = ''): never
+{
+    if ($notice !== null) {
+        $_SESSION['notice'] = $notice;
+    }
+
+    header('Location: /admin/' . $query, true, 303);
+    exit;
+}
+
+/** Returns the error message to display. A successful login redirects. */
+function handleLogin(): string
+{
+    if (!registerLoginAttempt()) {
+        return 'Muitas tentativas seguidas. Espere 15 minutos e tente de novo.';
+    }
+
+    $hash = storedPasswordHash();
+
+    if ($hash === null) {
+        return 'O painel ainda não está pronto. Avise quem cuida da sua página.';
+    }
+
+    if (!password_verify(postText('password'), $hash)) {
+        return 'Senha incorreta. Confira e tente de novo.';
+    }
+
+    clearLoginAttempts();
+    openSession($hash);
+    finish();
+}
+
+function handleLinkChange(): string
+{
+    $url = validateInviteUrl(postText('url'));
+
+    if ($url === null) {
+        return 'Esse link não é um convite válido, então o anterior continua valendo. '
+            . 'No WhatsApp, abra o grupo, toque em "Convidar via link", copie e cole aqui.';
+    }
+
+    saveInviteUrl($url);
+    finish('Link salvo! O botão da página já leva para o novo grupo.');
+}
+
+function handlePasswordChange(): string
+{
+    // Shares the login limit, so a forgotten open session cannot be used to guess the password.
+    if (!registerLoginAttempt()) {
+        return 'Muitas tentativas seguidas. Espere 15 minutos e tente de novo.';
+    }
+
+    $new = postText('new_password');
+    $error = newPasswordError(postText('current_password'), $new, postText('confirmation'));
+
+    if ($error !== null) {
+        return $error;
+    }
+
+    $hash = savePassword($new);
+    clearLoginAttempts();
+    openSession($hash);
+    finish('Senha trocada! Use a nova senha da próxima vez.');
+}
+
+$error = null;
+
+try {
+    startAdminSession();
+
+    if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+        $action = postText('action');
+
+        if (!hasValidCsrfToken()) {
+            $error = 'A página ficou aberta por muito tempo. Tente de novo.';
+        } elseif ($action === 'login') {
+            $error = handleLogin();
+        } elseif (!isLoggedIn()) {
+            $error = 'Sua sessão terminou. Digite a senha para continuar.';
+        } elseif ($action === 'logout') {
+            closeSession();
+            finish();
+        } elseif ($action === 'change_password') {
+            $error = handlePasswordChange();
+        } elseif ($action === 'change_link' && !mustChangePassword()) {
+            $error = handleLinkChange();
+        }
+    }
+
+    $notice = $_SESSION['notice'] ?? null;
+    unset($_SESSION['notice']);
+
+    if (!isLoggedIn()) {
+        renderLoginScreen($error);
+    } elseif (mustChangePassword()) {
+        renderPasswordScreen($error, isFirstAccess: true);
+    } elseif (($_GET['screen'] ?? '') === 'password') {
+        renderPasswordScreen($error, isFirstAccess: false);
+    } else {
+        renderLinkScreen($error, $notice, $error === null ? '' : postText('url'));
+    }
+} catch (RuntimeException | JsonException $exception) {
+    error_log($exception->getMessage());
+    http_response_code(500);
+    renderPage('Painel', alertBox(UNEXPECTED_ERROR, 'error'));
+}
