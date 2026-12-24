@@ -33,3 +33,7 @@ npm test                             # os testes do painel usam o PHP; PHP_BIN a
 ## Senha esquecida
 
 Gere um hash com `php -r 'echo password_hash("nova-senha", PASSWORD_DEFAULT);'` e cole em `passwordHash`, no `storage/auth.json` da hospedagem.
+
+## Prévia para compartilhar
+
+Cada envio para a `main` publica uma demonstração no GitHub Pages: https://goncalvespedroo.github.io/clube-do-bebezinho/. Ela mostra só a página, sem PHP e sem painel, e o botão abre um aviso de demonstração. Não use esse endereço em anúncio.
