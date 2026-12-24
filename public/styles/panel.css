@@ -211,3 +211,11 @@ nav {
   outline: 4px solid var(--brand-ink);
   outline-offset: 3px;
 }
+
+/* Fields show focus on every click, so they get a softer mark than buttons and links. */
+input:focus-visible {
+  border-color: var(--brand-ink);
+  /* Invisible here, but drawn by the high contrast mode of the system. */
+  outline: 2px solid transparent;
+  box-shadow: 0 0 0 3px var(--brand-line);
+}
