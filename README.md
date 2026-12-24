@@ -11,7 +11,7 @@ npm install
 npm run dev                          # só a página
 npm run build
 php scripts/create-storage.php "https://chat.whatsapp.com/..."   # só na primeira vez
-php -S localhost:8000 -t dist        # página, /entrar/ e /admin/
+php -d opcache.enable=0 -S localhost:8000 -t dist   # página, /entrar/ e /admin/
 ```
 
 `create-storage.php` cria `storage/` e mostra a senha do primeiro acesso uma única vez. No primeiro login, a cliente é obrigada a trocá-la.
