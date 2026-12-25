@@ -31,7 +31,7 @@ export interface SiteConfig {
 }
 
 export const site: SiteConfig = {
-  url: "https://example.com",
+  url: "https://clubedobebezinho.com.br",
   name: "Clube do Bebezinho",
   title: "Clube do Bebezinho",
   description:
