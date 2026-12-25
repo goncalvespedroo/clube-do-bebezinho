@@ -5,3 +5,5 @@ preview/
 storage/
 .env*
 *.log
+site.zip
+storage.zip
