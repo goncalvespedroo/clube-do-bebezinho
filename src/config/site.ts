@@ -6,7 +6,7 @@ export interface Marketplace {
 }
 
 export interface Benefit {
-  icon: "coupon" | "bell";
+  icon: "baby" | "bell";
   title: string;
   text: string;
 }
@@ -55,8 +55,8 @@ export const site: SiteConfig = {
   ],
   benefits: [
     {
-      icon: "coupon",
-      title: "👶🏻 Tudo do Bebê com Desconto",
+      icon: "baby",
+      title: "Tudo do Bebê com Desconto",
       text: "Enxoval, fraldas, berço, carrinho e mais.",
     },
     {
