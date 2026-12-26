@@ -66,5 +66,5 @@ export const site: SiteConfig = {
     },
   ],
   note: "Grupo 100% gratuito • Apenas administradores enviam mensagens • Saia quando quiser",
-  metaPixelId: null,
+  metaPixelId: "840030328794637",
 };
