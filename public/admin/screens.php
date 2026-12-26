@@ -61,13 +61,26 @@ function renderLinkScreen(?string $error, ?string $notice, string $typedUrl): vo
         . '<h2>Link atual</h2>' . $currentHtml
         . '<form method="post" action="/admin/">' . hiddenFields('change_link')
         . '<label for="url">Novo link</label>'
-        . '<p class="hint" id="url_hint">Cole o convite copiado do WhatsApp.</p>'
+        . '<p class="hint" id="url_hint">Cole o convite do WhatsApp ou o link do seu convite inteligente.</p>'
         . '<input type="text" inputmode="url" id="url" name="url" value="' . e($typedUrl) . '"'
         . ' placeholder="https://chat.whatsapp.com/..." autocomplete="off" autocapitalize="none"'
         . ' spellcheck="false" aria-describedby="url_hint" required>'
         . '<button class="button" type="submit">Salvar</button></form></section>'
         . '<nav><a class="text-link" href="/admin/?screen=password">Trocar senha</a>'
         . logoutForm() . '</nav>');
+}
+
+function renderConfirmLinkScreen(string $url): void
+{
+    renderPage('Confirmar link', '<section class="card"><h1>Confirmar link</h1>'
+        . '<p>Este link não é do WhatsApp. Ele leva para <strong>' . e(inviteHost($url)) . '</strong>.</p>'
+        . '<p class="current">' . e($url) . '</p>'
+        . '<p>Quer usar mesmo assim?</p>'
+        . '<form method="post" action="/admin/">' . hiddenFields('change_link')
+        . '<input type="hidden" name="url" value="' . e($url) . '">'
+        . '<input type="hidden" name="confirmed" value="1">'
+        . '<button class="button" type="submit">Usar este link</button></form>'
+        . '<a class="button secondary" href="/admin/">Cancelar</a></section>');
 }
 
 function renderPasswordScreen(?string $error, bool $isFirstAccess): void

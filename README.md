@@ -27,7 +27,7 @@ npm test                             # os testes do painel usam o PHP; PHP_BIN a
 ## Antes de publicar
 
 1. Em `src/config/site.ts`: domínio em `url`, ID em `metaPixelId` e número real em `memberCount`, se for usar.
-2. Se a cliente usa convite inteligente, incluir o domínio em `ALLOWED_INVITE_HOSTS`, em `public/_lib/config.php`.
+2. Convite inteligente funciona sem configurar nada: o painel mostra o domínio e pede confirmação antes de salvar. Para dispensar a confirmação, incluir o domínio em `TRUSTED_INVITE_HOSTS`, em `public/_lib/config.php`.
 3. Enviar o conteúdo de `dist/`, com os arquivos ocultos `.htaccess`, para `public_html/`. Enviar `storage/` só na primeira vez, ao lado de `public_html/`.
 
 ## Senha esquecida

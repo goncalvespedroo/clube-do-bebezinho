@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 const GROUP_NAME = 'Clube do Bebezinho';
 
-/** Exact hosts accepted as a group invite. Add the client's smart invite domain here. */
-const ALLOWED_INVITE_HOSTS = ['chat.whatsapp.com'];
+/** Exact hosts saved right away. Any other domain needs a confirmation in the panel. */
+const TRUSTED_INVITE_HOSTS = ['chat.whatsapp.com'];
 
 const MIN_PASSWORD_LENGTH = 10;
 /** bcrypt ignores everything after byte 72. */

@@ -10,6 +10,7 @@ const php = process.env["PHP_BIN"] ?? "php";
 const firstPassword = "first-password-123";
 const newPassword = "another-password-456";
 const invite = "https://chat.whatsapp.com/AbCdEf123456";
+const smartInvite = "https://convite.example.com/r/grupos";
 
 const root = mkdtempSync(join(tmpdir(), "landing-"));
 const storage = join(root, "storage");
@@ -121,7 +122,14 @@ describe("/entrar/", () => {
     assert.equal(response.headers.get("location"), invite);
   });
 
-  it("shows a friendly page when the link is missing, corrupted or not allowed", async () => {
+  it("redirects to a saved invite from another domain", async () => {
+    writeStorage("link.json", { url: smartInvite });
+    const response = await fetch(`${origin}/entrar/`, { redirect: "manual" });
+    assert.equal(response.status, 302);
+    assert.equal(response.headers.get("location"), smartInvite);
+  });
+
+  it("shows a friendly page when the link is missing, corrupted or invalid", async () => {
     const breakLink = [
       () => {
         rmSync(join(storage, "link.json"));
@@ -130,7 +138,7 @@ describe("/entrar/", () => {
         writeFileSync(join(storage, "link.json"), "{broken");
       },
       () => {
-        writeStorage("link.json", { url: "https://evil.example/AbCdEf123456" });
+        writeStorage("link.json", { url: "http://chat.whatsapp.com/AbCdEf123456" });
       },
     ];
 
@@ -167,8 +175,9 @@ describe("/admin/", () => {
       "",
       "http://chat.whatsapp.com/AbCdEf123456",
       "https://chat.whatsapp.com/",
-      "https://chat.whatsapp.com.evil.example/AbCdEf",
-      "https://evil.example/chat.whatsapp.com/AbCdEf",
+      "https://localhost/AbCdEf",
+      "https://127.0.0.1/AbCdEf",
+      "https://convite..example.com/AbCdEf",
       "https://chat.whatsapp.com@evil.example/AbCdEf",
       "https://chat.whatsapp.com\\@evil.example/AbCdEf",
       "https://chat.whatsapp.com:8443/AbCdEf",
@@ -180,6 +189,57 @@ describe("/admin/", () => {
       assert.doesNotMatch(owner.html, /<script>/);
       assert.equal(savedLink(), invite, url);
     }
+  });
+
+  it("asks before saving a link from another domain", async () => {
+    const owner = new Visitor();
+    await owner.login(firstPassword);
+    await owner.submit("change_link", { url: smartInvite });
+
+    assert.match(owner.html, /Este link não é do WhatsApp/);
+    assert.match(owner.html, /<strong>convite\.example\.com<\/strong>/);
+    assert.match(owner.html, /Quer usar mesmo assim\?/);
+    assert.equal(savedLink(), invite);
+  });
+
+  it("saves a link from another domain after the confirmation on screen", async () => {
+    const owner = new Visitor();
+    await owner.login(firstPassword);
+    await owner.submit("change_link", { url: smartInvite });
+
+    const hidden = Object.fromEntries(
+      [...owner.html.matchAll(/<input type="hidden" name="([^"]+)" value="([^"]*)">/g)].map(
+        ([, name = "", value = ""]) => [name, value],
+      ),
+    );
+    await owner.submit("change_link", {
+      url: hidden["url"] ?? "",
+      confirmed: hidden["confirmed"] ?? "",
+    });
+    assert.match(owner.html, /Link salvo!/);
+    assert.equal(savedLink(), smartInvite);
+  });
+
+  it("shows the real domain of a link that imitates WhatsApp", async () => {
+    const owner = new Visitor();
+    await owner.login(firstPassword);
+
+    for (const [url, host] of [
+      ["https://chat.whatsapp.com.evil.example/AbCdEf", "chat.whatsapp.com.evil.example"],
+      ["https://evil.example/chat.whatsapp.com/AbCdEf", "evil.example"],
+    ] as const) {
+      await owner.submit("change_link", { url });
+      assert.ok(owner.html.includes(`<strong>${host}</strong>`), url);
+      assert.equal(savedLink(), invite, url);
+    }
+  });
+
+  it("refuses an invalid link even when it comes confirmed", async () => {
+    const owner = new Visitor();
+    await owner.login(firstPassword);
+    await owner.submit("change_link", { url: "http://convite.example.com/x", confirmed: "1" });
+    assert.match(owner.html, /não é um convite válido/);
+    assert.equal(savedLink(), invite);
   });
 
   it("changes nothing without a session or a valid CSRF token", async () => {

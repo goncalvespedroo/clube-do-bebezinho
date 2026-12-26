@@ -57,13 +57,18 @@ function handleLogin(): string
     finish();
 }
 
-function handleLinkChange(): string
+/** Returns the error message to display, or null when the link waits for a confirmation. */
+function handleLinkChange(): ?string
 {
     $url = validateInviteUrl(postText('url'));
 
     if ($url === null) {
         return 'Esse link não é um convite válido, então o anterior continua valendo. '
             . 'No WhatsApp, abra o grupo, toque em "Convidar via link", copie e cole aqui.';
+    }
+
+    if (!isTrustedInvite($url) && postText('confirmed') !== '1') {
+        return null;
     }
 
     saveInviteUrl($url);
@@ -98,6 +103,7 @@ function handlePasswordChange(): string
 }
 
 $error = null;
+$urlToConfirm = null;
 
 try {
     startAdminSession();
@@ -118,6 +124,7 @@ try {
             $error = handlePasswordChange();
         } elseif ($action === 'change_link' && !mustChangePassword()) {
             $error = handleLinkChange();
+            $urlToConfirm = $error === null ? validateInviteUrl(postText('url')) : null;
         }
     }
 
@@ -130,6 +137,8 @@ try {
         renderPasswordScreen($error, isFirstAccess: true);
     } elseif (($_GET['screen'] ?? '') === 'password') {
         renderPasswordScreen($error, isFirstAccess: false);
+    } elseif ($urlToConfirm !== null) {
+        renderConfirmLinkScreen($urlToConfirm);
     } else {
         renderLinkScreen($error, $notice, $error === null ? '' : postText('url'));
     }

@@ -95,7 +95,7 @@ Ordem dos blocos:
 ## `/entrar/`
 
 - Ler `storage/link.json`, validar a URL e responder com `302` e `Cache-Control: no-store`.
-- Aceitar apenas `https` e domínios da lista permitida, definida em um só lugar de `_lib/`: `chat.whatsapp.com` e o domínio do convite inteligente usado pelo cliente. Comparar o host exato, nunca com "contém".
+- Aceitar apenas `https` com domínio público. `TRUSTED_INVITE_HOSTS`, em `_lib/config.php`, lista os domínios salvos direto (`chat.whatsapp.com`); qualquer outro só é salvo depois que a cliente confirma no `/admin/`, vendo o domínio de destino. Comparar o host exato, nunca com "contém".
 - Se o arquivo sumir, estiver corrompido ou tiver link inválido, mostrar uma página de aviso amigável em português, sem erro técnico.
 - Nunca aceitar o destino por parâmetro na URL.
 
@@ -115,7 +115,7 @@ Pensado para uma pessoa leiga, usando o celular. Três telas:
 
 Regras:
 
-- Validar o link com a mesma função usada em `/entrar/`. Link inválido não substitui o atual.
+- Validar o link com a mesma função usada em `/entrar/`. Link inválido não substitui o atual. Link fora do WhatsApp só substitui depois da confirmação.
 - Mensagens dizem o que houve e o que fazer, sem termo técnico.
 - Senha esquecida: o hash é trocado manualmente em `storage/auth.json` pelo painel da hospedagem. Não há recuperação por e-mail.
 

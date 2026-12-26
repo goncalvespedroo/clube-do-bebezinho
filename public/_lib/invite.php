@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-/** Returns the trimmed URL when it is an acceptable invite, or null. */
+/** Returns the trimmed URL when it is a safe https link to a public domain, or null. */
 function validateInviteUrl(mixed $value): ?string
 {
     if (!is_string($value)) {
@@ -12,11 +12,20 @@ function validateInviteUrl(mixed $value): ?string
     $url = trim($value);
 
     // Strict charset: leaves out "@", ":" (port), "\" and line breaks, which could disguise the host.
-    if (strlen($url) > 500 || !preg_match('~^https://([a-z0-9.-]+)/[A-Za-z0-9._/?=&%+-]+$~iD', $url, $match)) {
-        return null;
-    }
+    $pattern = '~^https://(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}/[a-z0-9._/?=&%+-]+$~iD';
 
-    return in_array(strtolower($match[1]), ALLOWED_INVITE_HOSTS, true) ? $url : null;
+    return strlen($url) <= 500 && preg_match($pattern, $url) === 1 ? $url : null;
+}
+
+/** Expects a URL already accepted by validateInviteUrl(). */
+function inviteHost(string $url): string
+{
+    return strtolower((string) parse_url($url, PHP_URL_HOST));
+}
+
+function isTrustedInvite(string $url): bool
+{
+    return in_array(inviteHost($url), TRUSTED_INVITE_HOSTS, true);
 }
 
 function currentInviteUrl(): ?string

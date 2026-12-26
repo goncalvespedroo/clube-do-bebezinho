@@ -173,6 +173,12 @@ input::placeholder {
   cursor: pointer;
 }
 
+.card p strong {
+  color: var(--brand-ink);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
 .card p.current {
   padding: 12px 14px;
   border-radius: 14px;
