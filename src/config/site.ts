@@ -62,7 +62,7 @@ export const site: SiteConfig = {
     {
       icon: "bell",
       title: "Avisos em tempo real",
-      text: "Promoções relâmpagos e cupons de desconto direto no seu WhatsApp",
+      text: "Promoções relâmpago e cupons de desconto direto no seu WhatsApp",
     },
   ],
   note: "Grupo 100% gratuito • Apenas administradores enviam mensagens • Saia quando quiser",
