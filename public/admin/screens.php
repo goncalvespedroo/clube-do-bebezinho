@@ -56,7 +56,10 @@ function renderLinkScreen(?string $error, ?string $notice, string $typedUrl): vo
         : '<p class="current">' . e($current) . '</p>'
             . '<a class="button secondary" href="/entrar/" target="_blank" rel="noopener">Testar link</a>';
 
-    renderPage('Link do grupo', '<section class="card"><h1>Link do grupo</h1>'
+    $supportBadge = isSupport() ? '<p class="support-badge">Acesso de suporte</p>' : '';
+    $passwordLabel = isSupport() ? 'Redefinir senha da cliente' : 'Trocar senha';
+
+    renderPage('Link do grupo', '<section class="card"><h1>Link do grupo</h1>' . $supportBadge
         . alertBox($error, 'error') . alertBox($notice, 'success')
         . '<h2>Link atual</h2>' . $currentHtml
         . '<form method="post" action="/admin/">' . hiddenFields('change_link')
@@ -66,7 +69,7 @@ function renderLinkScreen(?string $error, ?string $notice, string $typedUrl): vo
         . ' placeholder="https://chat.whatsapp.com/..." autocomplete="off" autocapitalize="none"'
         . ' spellcheck="false" aria-describedby="url_hint" required>'
         . '<button class="button" type="submit">Salvar</button></form></section>'
-        . '<nav><a class="text-link" href="/admin/?screen=password">Trocar senha</a>'
+        . '<nav><a class="text-link" href="/admin/?screen=password">' . e($passwordLabel) . '</a>'
         . logoutForm() . '</nav>');
 }
 
@@ -85,19 +88,32 @@ function renderConfirmLinkScreen(string $url): void
 
 function renderPasswordScreen(?string $error, bool $isFirstAccess): void
 {
-    $intro = $isFirstAccess
-        ? '<p>Este é o seu primeiro acesso. Crie uma senha só sua para continuar.</p>'
-        : '';
-    $currentPlaceholder = $isFirstAccess ? 'Digite a senha recebida' : 'Digite a senha atual';
-    $back = $isFirstAccess ? '' : '<a class="text-link" href="/admin/">Voltar</a>';
+    if (isSupport()) {
+        $title = 'Redefinir senha da cliente';
+        $intro = '<p>Você está no acesso de suporte. Defina uma nova senha para a cliente; '
+            . 'no próximo acesso, o sistema pede que ela crie a dela.</p>';
+        $currentLabel = 'Sua senha de suporte';
+        $currentPlaceholder = 'Digite sua senha de suporte';
+        $newLabel = 'Nova senha da cliente';
+        $back = '<a class="text-link" href="/admin/">Voltar</a>';
+    } else {
+        $title = 'Trocar senha';
+        $intro = $isFirstAccess
+            ? '<p>Este é o seu primeiro acesso. Crie uma senha só sua para continuar.</p>'
+            : '';
+        $currentLabel = 'Senha atual';
+        $currentPlaceholder = $isFirstAccess ? 'Digite a senha recebida' : 'Digite a senha atual';
+        $newLabel = 'Nova senha';
+        $back = $isFirstAccess ? '' : '<a class="text-link" href="/admin/">Voltar</a>';
+    }
 
-    renderPage('Trocar senha', '<section class="card"><h1>Trocar senha</h1>' . $intro
+    renderPage($title, '<section class="card"><h1>' . e($title) . '</h1>' . $intro
         . alertBox($error, 'error')
         . '<form method="post" action="/admin/?screen=password">' . hiddenFields('change_password')
-        . passwordField('current_password', 'Senha atual', $currentPlaceholder, 'current-password')
+        . passwordField('current_password', $currentLabel, $currentPlaceholder, 'current-password')
         . passwordField(
             'new_password',
-            'Nova senha',
+            $newLabel,
             'Crie uma nova senha',
             'new-password',
             'Use pelo menos ' . MIN_PASSWORD_LENGTH . ' caracteres.'

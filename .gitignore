@@ -7,3 +7,4 @@ storage/
 *.log
 site.zip
 storage.zip
+public/_lib/support.php

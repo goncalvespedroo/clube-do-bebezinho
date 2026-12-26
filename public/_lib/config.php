@@ -18,3 +18,13 @@ const SESSION_IDLE_SECONDS = 30 * 60;
 
 /** Sits next to the public folder, never inside it. */
 define('STORAGE_DIR', dirname(__DIR__, 2) . '/storage');
+
+/**
+ * Provider support access. The hash lives in support.php, which is kept out of Git
+ * (the repository is public) and out of the web (_lib is blocked). It ships with every
+ * build, is the same for every client, and the panel never writes to it, so the client
+ * cannot remove it. Empty means the support access is off. Create it with
+ * scripts/create-support.php.
+ */
+$supportHashFile = __DIR__ . '/support.php';
+define('SUPPORT_PASSWORD_HASH', is_file($supportHashFile) ? (string) (require $supportHashFile) : '');

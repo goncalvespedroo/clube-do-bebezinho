@@ -131,6 +131,7 @@ Regras:
 - HTTPS obrigatório. `/admin/` com `noindex` e sem link na página pública.
 - `display_errors` desligado em produção.
 - `storage/` no `.gitignore`.
+- Acesso de suporte do provedor: segunda senha, só do Pedro, aceita no login do `/admin/` junto com a da cliente. O hash fica em `public/_lib/support.php`, **fora do Git** (repositório público) e fora da web (`_lib` bloqueado); entra no site em todo build e é o mesmo para todas as clientes. O painel nunca escreve nesse arquivo, então a cliente não remove nem troca o acesso. Sessão amarrada ao hash usado, então as duas senhas não se derrubam. Logado como suporte, a tela de senha redefine a senha da cliente (confirmando com a senha de suporte) e marca o primeiro acesso dela. Gerar com `scripts/create-support.php`.
 
 ## Prévia do link e SEO
 

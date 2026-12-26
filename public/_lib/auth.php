@@ -55,6 +55,14 @@ function mustChangePassword(): bool
     return (readJson('auth.json')['mustChange'] ?? false) === true;
 }
 
+/** The provider support hash, or null when the support access is off or misconfigured. */
+function supportPasswordHash(): ?string
+{
+    $hash = SUPPORT_PASSWORD_HASH;
+
+    return $hash !== '' && password_get_info($hash)['algo'] !== null ? $hash : null;
+}
+
 /** Ties the session to the current password: changing the hash ends every other session. */
 function sessionKey(string $passwordHash): string
 {
@@ -63,8 +71,26 @@ function sessionKey(string $passwordHash): string
 
 function isLoggedIn(): bool
 {
-    $hash = storedPasswordHash();
     $key = $_SESSION['authKey'] ?? null;
+
+    if (!is_string($key)) {
+        return false;
+    }
+
+    foreach ([storedPasswordHash(), supportPasswordHash()] as $hash) {
+        if ($hash !== null && hash_equals(sessionKey($hash), $key)) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/** True when the current session is tied to the support hash, not the client one. */
+function isSupport(): bool
+{
+    $key = $_SESSION['authKey'] ?? null;
+    $hash = supportPasswordHash();
 
     return $hash !== null && is_string($key) && hash_equals(sessionKey($hash), $key);
 }

@@ -11,15 +11,25 @@ const firstPassword = "first-password-123";
 const newPassword = "another-password-456";
 const invite = "https://chat.whatsapp.com/AbCdEf123456";
 const smartInvite = "https://convite.example.com/r/grupos";
+const supportPassword = "support-pass-789";
 
 const root = mkdtempSync(join(tmpdir(), "landing-"));
 const storage = join(root, "storage");
 let server: ChildProcess;
 let origin: string;
 let passwordHash: string;
+let supportHash: string;
 
 function writeStorage(name: string, data: unknown) {
   writeFileSync(join(storage, name), JSON.stringify(data));
+}
+
+const supportFile = join(root, "public_html", "_lib", "support.php");
+function enableSupport() {
+  writeFileSync(supportFile, `<?php\nreturn '${supportHash}';\n`);
+}
+function disableSupport() {
+  rmSync(supportFile, { force: true });
 }
 
 function savedLink(): unknown {
@@ -76,6 +86,11 @@ before(async () => {
     "-r",
     "echo password_hash($argv[1], PASSWORD_DEFAULT);",
     firstPassword,
+  ]).toString();
+  supportHash = execFileSync(php, [
+    "-r",
+    "echo password_hash($argv[1], PASSWORD_DEFAULT);",
+    supportPassword,
   ]).toString();
 
   const port = await freePort();
@@ -242,6 +257,12 @@ describe("/admin/", () => {
     assert.equal(savedLink(), invite);
   });
 
+  it("does not accept the support password until it is configured", async () => {
+    const stranger = new Visitor();
+    await stranger.login(supportPassword);
+    assert.match(stranger.html, /Senha incorreta/);
+  });
+
   it("changes nothing without a session or a valid CSRF token", async () => {
     const stranger = new Visitor();
     await stranger.open();
@@ -382,5 +403,88 @@ describe("/admin/", () => {
     await owner.login(firstPassword);
     await owner.submit("logout", {});
     assert.match(owner.html, /Painel do grupo/);
+  });
+});
+
+describe("acesso de suporte", () => {
+  before(() => {
+    enableSupport();
+  });
+  after(() => {
+    disableSupport();
+  });
+
+  it("logs in with the support password and shows it is support", async () => {
+    const pedro = new Visitor();
+    const response = await pedro.login(supportPassword);
+    assert.equal(response.status, 303);
+    assert.match(pedro.html, /Link do grupo/);
+    assert.match(pedro.html, /Acesso de suporte/);
+  });
+
+  it("keeps working after the client changes her password", async () => {
+    const owner = new Visitor();
+    await owner.login(firstPassword);
+    await owner.submit("change_password", {
+      current_password: firstPassword,
+      new_password: newPassword,
+      confirmation: newPassword,
+    });
+
+    const stale = new Visitor();
+    await stale.login(firstPassword);
+    assert.match(stale.html, /Senha incorreta/);
+
+    const pedro = new Visitor();
+    await pedro.login(supportPassword);
+    assert.match(pedro.html, /Link do grupo/);
+  });
+
+  it("changes the group link", async () => {
+    const pedro = new Visitor();
+    await pedro.login(supportPassword);
+    const next = "https://chat.whatsapp.com/SupportSet123";
+    await pedro.submit("change_link", { url: next });
+    assert.match(pedro.html, /Link salvo!/);
+    assert.equal(savedLink(), next);
+  });
+
+  it("gets in even during the client first access", async () => {
+    writeStorage("auth.json", { passwordHash, mustChange: true });
+    const pedro = new Visitor();
+    await pedro.login(supportPassword);
+    assert.match(pedro.html, /Link do grupo/);
+    assert.doesNotMatch(pedro.html, /primeiro acesso/);
+  });
+
+  it("resets the client password without knowing hers", async () => {
+    const pedro = new Visitor();
+    await pedro.login(supportPassword);
+    await pedro.open("/admin/?screen=password");
+    assert.match(pedro.html, /Redefinir senha da cliente/);
+
+    const resetPassword = "reset-para-ela-321";
+    await pedro.submit("change_password", {
+      current_password: supportPassword,
+      new_password: resetPassword,
+      confirmation: resetPassword,
+    });
+    assert.match(pedro.html, /Senha da cliente redefinida/);
+    assert.match(pedro.html, /Acesso de suporte/);
+
+    const client = new Visitor();
+    await client.login(resetPassword);
+    assert.match(client.html, /primeiro acesso/);
+  });
+
+  it("refuses the reset with the wrong support password", async () => {
+    const pedro = new Visitor();
+    await pedro.login(supportPassword);
+    await pedro.submit("change_password", {
+      current_password: "senha-errada-000",
+      new_password: newPassword,
+      confirmation: newPassword,
+    });
+    assert.match(pedro.html, /senha de suporte não confere/);
   });
 });

@@ -42,19 +42,28 @@ function handleLogin(): string
         return blockedMessage($secondsLeft);
     }
 
-    $hash = storedPasswordHash();
+    $password = postText('password');
+    $clientHash = storedPasswordHash();
 
-    if ($hash === null) {
+    if ($clientHash !== null && password_verify($password, $clientHash)) {
+        clearAttempts('login');
+        openSession($clientHash);
+        finish();
+    }
+
+    $supportHash = supportPasswordHash();
+
+    if ($supportHash !== null && password_verify($password, $supportHash)) {
+        clearAttempts('login');
+        openSession($supportHash);
+        finish();
+    }
+
+    if ($clientHash === null && $supportHash === null) {
         return 'O painel ainda não está pronto. Avise quem cuida da sua página.';
     }
 
-    if (!password_verify(postText('password'), $hash)) {
-        return 'Senha incorreta. Confira e tente de novo.';
-    }
-
-    clearAttempts('login');
-    openSession($hash);
-    finish();
+    return 'Senha incorreta. Confira e tente de novo.';
 }
 
 /** Returns the error message to display, or null when the link waits for a confirmation. */
@@ -92,6 +101,18 @@ function handlePasswordChange(): string
         return blockedMessage($secondsLeft);
     }
 
+    // Support resets the client's password, confirming with its own password.
+    if (isSupport()) {
+        if (!password_verify($current, (string) supportPasswordHash())) {
+            return 'A senha de suporte não confere. Digite de novo.';
+        }
+
+        savePassword($new, mustChange: true);
+        clearAttempts('password_change');
+        openSession((string) supportPasswordHash());
+        finish('Senha da cliente redefinida! Passe a nova senha para ela; no próximo acesso o sistema pede para ela criar a dela.');
+    }
+
     if (!password_verify($current, storedPasswordHash() ?? '')) {
         return 'A senha atual não confere. Digite de novo.';
     }
@@ -122,7 +143,7 @@ try {
             finish();
         } elseif ($action === 'change_password') {
             $error = handlePasswordChange();
-        } elseif ($action === 'change_link' && !mustChangePassword()) {
+        } elseif ($action === 'change_link' && (!mustChangePassword() || isSupport())) {
             $error = handleLinkChange();
             $urlToConfirm = $error === null ? validateInviteUrl(postText('url')) : null;
         }
@@ -133,7 +154,7 @@ try {
 
     if (!isLoggedIn()) {
         renderLoginScreen($error);
-    } elseif (mustChangePassword()) {
+    } elseif (mustChangePassword() && !isSupport()) {
         renderPasswordScreen($error, isFirstAccess: true);
     } elseif (($_GET['screen'] ?? '') === 'password') {
         renderPasswordScreen($error, isFirstAccess: false);
