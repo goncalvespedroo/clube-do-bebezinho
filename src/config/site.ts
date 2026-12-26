@@ -56,13 +56,13 @@ export const site: SiteConfig = {
   benefits: [
     {
       icon: "coupon",
-      title: "Cupons todos os dias",
+      title: "👶🏻 Tudo do Bebê com Desconto",
       text: "Enxoval, fraldas, berço, carrinho e mais.",
     },
     {
       icon: "bell",
       title: "Avisos em tempo real",
-      text: "Promoções relâmpago no seu WhatsApp.",
+      text: "Promoções relâmpagos e cupons de desconto direto no seu WhatsApp",
     },
   ],
   note: "Grupo 100% gratuito • Apenas administradores enviam mensagens • Saia quando quiser",
