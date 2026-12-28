@@ -101,6 +101,12 @@ function canManagePixels(): bool
     return isSupport() || (PIXELS_PANEL && isLoggedIn());
 }
 
+/** The token field and the test code: only for the support, and only on a site that uses Meta. */
+function canManageMetaToken(): bool
+{
+    return isSupport() && isset(availablePlatforms()['meta']);
+}
+
 function openSession(string $passwordHash): void
 {
     session_regenerate_id(true);

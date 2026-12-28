@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { execFileSync, spawn, type ChildProcess } from "node:child_process";
+import { execFileSync, spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer as createHttpServer, type Server } from "node:http";
 import { createServer, type AddressInfo } from "node:net";
@@ -31,6 +31,15 @@ function enableSupport() {
 }
 function disableSupport() {
   rmSync(supportFile, { force: true });
+}
+
+const allPlatforms = ["meta", "tiktok", "google"];
+/** Same edit made by hand in config.php to choose the platforms of a site. */
+function setPixelOptions(platforms: string[]) {
+  const config = join(root, "public_html", "_lib", "config.php");
+  const text = readFileSync(config, "utf8");
+  const list = platforms.map((platform) => `'${platform}'`).join(", ");
+  writeFileSync(config, text.replace(/PIXEL_OPTIONS = \[.*?\];/, `PIXEL_OPTIONS = [${list}];`));
 }
 
 function savedLink(): unknown {
@@ -83,6 +92,7 @@ class Visitor {
 
 before(async () => {
   cpSync("public", join(root, "public_html"), { recursive: true });
+  setPixelOptions(allPlatforms);
   passwordHash = execFileSync(php, [
     "-r",
     "echo password_hash($argv[1], PASSWORD_DEFAULT);",
@@ -514,6 +524,100 @@ describe("pixels", () => {
   });
 });
 
+describe("plataformas do site (PIXEL_OPTIONS)", () => {
+  const ids = { meta: "123456789012345", tiktok: "C4ABCDEFGHIJ12345678", google: "G-ABC1234567" };
+  const shown = (visitor: Visitor) =>
+    [...visitor.html.matchAll(/name="(\w+)_id"/g)].map((match) => match[1]);
+  const publicPixels = async (): Promise<unknown> => (await fetch(`${origin}/medicao/`)).json();
+  const savedPixels = () =>
+    JSON.parse(readFileSync(join(storage, "pixels.json"), "utf8")) as Record<string, unknown>;
+  const support = async () => {
+    const pedro = new Visitor();
+    await pedro.login(supportPassword);
+    return pedro;
+  };
+
+  before(() => {
+    enableSupport();
+  });
+  after(() => {
+    disableSupport();
+    setPixelOptions(allPlatforms);
+  });
+
+  it("shows only the listed platforms, always in the same order", async () => {
+    setPixelOptions(["meta"]);
+    const pedro = await support();
+    assert.deepEqual(shown(pedro), ["meta"]);
+    assert.match(pedro.html, /name="meta_token"/);
+    setPixelOptions(["google", "meta"]);
+    await pedro.open();
+    assert.deepEqual(shown(pedro), ["meta", "google"]);
+    setPixelOptions(["google", "tiktok", "meta"]);
+    await pedro.open();
+    assert.deepEqual(shown(pedro), allPlatforms);
+  });
+
+  it("does not publish an old ID of a platform out of the list", async () => {
+    setPixelOptions(["meta"]);
+    writeStorage("pixels.json", {
+      meta: { id: ids.meta, active: true },
+      tiktok: { id: ids.tiktok, active: true },
+    });
+    assert.deepEqual(await publicPixels(), { meta: ids.meta });
+  });
+
+  it("ignores a POST for a platform out of the list", async () => {
+    setPixelOptions(["meta"]);
+    const pedro = await support();
+    await pedro.submit("change_pixels", {
+      meta_id: ids.meta,
+      meta_active: "1",
+      tiktok_id: ids.tiktok,
+      tiktok_active: "1",
+      google_id: "not an ID",
+    });
+    assert.match(pedro.html, /Pixels salvos!/);
+    assert.deepEqual(Object.keys(savedPixels()).sort(), ["meta", "updatedAt"]);
+  });
+
+  it("keeps the saved IDs of the platforms out of the list", async () => {
+    setPixelOptions(["meta"]);
+    const google = { id: ids.google, active: false };
+    const tiktok = { id: ids.tiktok, active: true };
+    writeStorage("pixels.json", { meta: { id: ids.meta, active: true }, tiktok, google });
+    const pedro = await support();
+    await pedro.submit("change_pixels", { tiktok_id: "", google_id: "G-OTHER12345" });
+    assert.match(pedro.html, /Nenhum pixel está ativo/);
+    const saved = savedPixels();
+    assert.deepEqual(
+      [saved["meta"], saved["tiktok"], saved["google"]],
+      [undefined, tiktok, google],
+    );
+    setPixelOptions(allPlatforms);
+    assert.deepEqual(await publicPixels(), { tiktok: ids.tiktok });
+  });
+
+  it("does not decide who sees the card: that is PIXELS_PANEL", async () => {
+    const config = join(root, "public_html", "_lib", "config.php");
+    const original = readFileSync(config, "utf8");
+    const setClientPanel = (isOn: boolean) => {
+      const text = readFileSync(config, "utf8");
+      writeFileSync(config, text.replace(/PIXELS_PANEL = \w+;/, `PIXELS_PANEL = ${String(isOn)};`));
+    };
+    const owner = new Visitor();
+    await owner.login(firstPassword);
+    setPixelOptions(["tiktok"]);
+    setClientPanel(false);
+    await owner.open();
+    assert.deepEqual(shown(owner), []);
+    setClientPanel(true);
+    await owner.open();
+    assert.deepEqual(shown(owner), ["tiktok"]);
+    writeFileSync(config, original);
+  });
+});
+
 describe("Lead pelo servidor", () => {
   const pixel = "123456789012345";
   const token = "EAAtoken".padEnd(80, "x");
@@ -609,6 +713,53 @@ describe("Lead pelo servidor", () => {
     const [event] = body["data"] as { user_data: { fbc: string } }[];
     assert.match(event?.user_data.fbc ?? "", /^fb\.1\.\d{13}\.IwAR_AbC$/);
     assert.equal(body["test_event_code"], "TEST123");
+  });
+
+  it("sends nothing when Meta is not an option of the site, and keeps the token", async () => {
+    setPixelOptions(["tiktok", "google"]);
+    try {
+      assert.equal(await lead(), "off");
+      const pedro = new Visitor();
+      await pedro.login(supportPassword);
+      assert.match(pedro.html, /id="pixels"/);
+      assert.doesNotMatch(pedro.html, /meta_token|name="codigo"/);
+
+      await pedro.submit("change_pixels", {
+        tiktok_id: "C4ABCDEFGHIJ12345678",
+        tiktok_active: "1",
+      });
+      assert.match(pedro.html, /Pixels salvos!/);
+      assert.doesNotMatch(pedro.html, /name="codigo"/);
+      assert.deepEqual(savedToken(), { pixelId: pixel, token });
+
+      await pedro.submit("change_pixels", { meta_token: "Z".repeat(80), remove_meta_token: "1" });
+      assert.match(pedro.html, /Salvo!/);
+      assert.deepEqual(savedToken(), { pixelId: pixel, token });
+      assert.equal(received.length, 0);
+    } finally {
+      setPixelOptions(allPlatforms);
+    }
+    assert.equal(await lead(), "sent");
+  });
+
+  it("never writes the token to the log, even when PHP itself fails", () => {
+    const code = `
+      $_SERVER['HTTP_ORIGIN'] = 'https://site.example';
+      require $argv[1];
+      sendMetaLead('123456789012345', $argv[2], 'event', '', '');`;
+    const options = [
+      "log_errors=1",
+      "display_errors=0",
+      "error_log=",
+      "disable_functions=curl_init",
+    ];
+    // The defaults of PHP without a php.ini: the first 15 characters of each argument are logged.
+    const defaults = ["zend.exception_ignore_args=0", "zend.exception_string_param_max_len=15"];
+    const flags = [...defaults, ...options].flatMap((option) => ["-d", option]);
+    const library = join(root, "public_html", "_lib", "bootstrap.php");
+    const { stderr } = spawnSync(php, [...flags, "-r", code, library, token], { encoding: "utf8" });
+    assert.match(stderr, /curl_init/);
+    assert.ok(!stderr.includes(token.slice(0, 8)), stderr);
   });
 
   it("sends nothing without a token, for another pixel or with the pixel turned off", async () => {

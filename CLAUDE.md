@@ -90,6 +90,7 @@ Ordem dos blocos:
 ## Pixels
 
 - Meta, TikTok e Google Analytics (`G-`). Os IDs vêm de `storage/pixels.json`, salvos no `/admin/`, e a página os lê em `/medicao/`. Nunca em `site.ts` nem em componente.
+- `PIXEL_OPTIONS`, em `_lib/config.php`, lista as plataformas do site. Fora da lista, a plataforma não aparece no painel, não é salva nem sai em `/medicao/`, mas o ID e o token já salvos ficam guardados. Sem `'meta'`, somem também o token e o `Lead` pelo servidor.
 - Aceitar só o ID, validado por plataforma em `_lib/pixels.php`. Nunca aceitar código ou script colado.
 - Nenhum script de pixel carrega sem ID ligado no painel **e** aceite no aviso de cookies. O link "Cookies" no rodapé permite mudar a escolha.
 - Visita ao carregar; `Lead` no clique do botão, uma vez por clique (`generate_lead` no Google).
@@ -120,7 +121,7 @@ Pensado para uma pessoa leiga, usando o celular. Três telas; a inicial tem um c
 1. **Login**: uma senha só, sem usuário.
 2. **Painel**, com dois cards.
    - **Grupo do WhatsApp**: mostra o link atual, um campo para o novo e o botão Salvar. Confirma o sucesso com clareza e oferece "Testar link".
-   - **Pixels**: um ID e um liga/desliga por plataforma, e "Testar pixels". A cliente só vê com `PIXELS_PANEL = true` em `_lib/config.php`; o suporte vê sempre. Conferir a permissão também ao salvar.
+   - **Pixels**: um ID e um liga/desliga por plataforma, e "Testar pixels". A cliente só vê com `PIXELS_PANEL = true` em `_lib/config.php`; o suporte vê sempre. Mostra só as plataformas de `PIXEL_OPTIONS`, que não muda quem vê o card. Conferir a permissão também ao salvar.
 3. **Trocar senha**: senha atual, nova senha e confirmação.
 
 Regras:

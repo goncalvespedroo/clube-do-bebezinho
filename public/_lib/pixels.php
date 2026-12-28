@@ -24,6 +24,12 @@ const PIXEL_PLATFORMS = [
     ],
 ];
 
+/** The platforms of PIXEL_OPTIONS, in the order of PIXEL_PLATFORMS. */
+function availablePlatforms(): array
+{
+    return array_intersect_key(PIXEL_PLATFORMS, array_flip(PIXEL_OPTIONS));
+}
+
 /** Returns the normalized ID, or null when it does not look like one of that platform. */
 function validatePixelId(string $platform, mixed $value): ?string
 {
@@ -36,7 +42,7 @@ function validatePixelId(string $platform, mixed $value): ?string
     return preg_match(PIXEL_PLATFORMS[$platform]['pattern'], $id) === 1 ? $id : null;
 }
 
-/** @return array<string, array{id: string, active: bool}> Only platforms with a valid saved ID. */
+/** @return array<string, array{id: string, active: bool}> Every platform with a valid saved ID, available or not. */
 function savedPixels(): array
 {
     $saved = readJson('pixels.json') ?? [];
@@ -57,13 +63,21 @@ function savedPixels(): array
 /** @return array<string, string> Platform => ID. */
 function activePixels(): array
 {
-    $active = array_filter(savedPixels(), fn (array $pixel) => $pixel['active']);
+    $available = array_intersect_key(savedPixels(), availablePlatforms());
+    $active = array_filter($available, fn (array $pixel) => $pixel['active']);
 
     return array_map(fn (array $pixel) => $pixel['id'], $active);
 }
 
-/** @param array<string, array{id: string, active: bool}> $pixels */
+/**
+ * Replaces the available platforms and keeps the others as they were.
+ *
+ * @param array<string, array{id: string, active: bool}> $pixels
+ */
 function savePixels(array $pixels): void
 {
-    withStorageLock(fn () => writeJson('pixels.json', [...$pixels, 'updatedAt' => date(DATE_ATOM)]));
+    withStorageLock(function () use ($pixels): void {
+        $hidden = array_diff_key(savedPixels(), availablePlatforms());
+        writeJson('pixels.json', [...$hidden, ...$pixels, 'updatedAt' => date(DATE_ATOM)]);
+    });
 }

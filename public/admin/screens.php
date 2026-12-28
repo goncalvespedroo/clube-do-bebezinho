@@ -125,12 +125,12 @@ function pixelsCard(string $alerts, bool $showTyped): string
     $saved = savedPixels();
     $fields = '';
 
-    foreach (PIXEL_PLATFORMS as $platform => $settings) {
+    foreach (availablePlatforms() as $platform => $settings) {
         $fields .= pixelField($platform, $settings, $saved[$platform] ?? null, $showTyped);
     }
 
-    $hasToken = isSupport() && metaToken($saved['meta']['id'] ?? null) !== null;
-    $fields .= isSupport() ? metaTokenField($hasToken) : '';
+    $hasToken = canManageMetaToken() && metaToken($saved['meta']['id'] ?? null) !== null;
+    $fields .= canManageMetaToken() ? metaTokenField($hasToken) : '';
     $test = activePixels() === [] ? '' : pixelTest($hasToken);
 
     return '<section class="card" id="pixels"><h2 class="card-title">Pixels</h2>' . $alerts

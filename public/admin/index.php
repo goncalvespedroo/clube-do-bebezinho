@@ -129,7 +129,7 @@ function handlePixelsChange(): string
 {
     $pixels = [];
 
-    foreach (PIXEL_PLATFORMS as $platform => $settings) {
+    foreach (availablePlatforms() as $platform => $settings) {
         $typed = trim(postText($platform . '_id'));
 
         if ($typed === '') {
@@ -149,7 +149,7 @@ function handlePixelsChange(): string
     $newToken = null;
 
     // The field exists only for the support, so a value sent by the client is ignored.
-    if (isSupport() && trim(postText('meta_token')) !== '') {
+    if (canManageMetaToken() && trim(postText('meta_token')) !== '') {
         $newToken = validateMetaToken(postText('meta_token'));
 
         if ($newToken === null) {
@@ -161,14 +161,15 @@ function handlePixelsChange(): string
         }
     }
 
-    $removesToken = isSupport() && postText('remove_meta_token') === '1';
+    $removesToken = canManageMetaToken() && postText('remove_meta_token') === '1';
 
     savePixels($pixels);
 
     if ($newToken !== null) {
         saveMetaToken((string) $metaId, $newToken);
-    } elseif ($removesToken || metaToken($metaId) === null) {
-        // Also covers a new pixel ID: the old token does not work for it.
+    } elseif ($removesToken || (isset(availablePlatforms()['meta']) && metaToken($metaId) === null)) {
+        // Also covers a new pixel ID: the old token does not work for it. Without Meta in the
+        // options the ID is not in the form, so the token stays.
         deleteMetaToken();
     }
 

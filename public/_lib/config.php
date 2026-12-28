@@ -22,6 +22,9 @@ const SESSION_IDLE_SECONDS = 30 * 60;
  */
 const PIXELS_PANEL = false;
 
+/** Platforms available on this site. The others stay hidden and off, but keep what was saved. */
+const PIXEL_OPTIONS = ['meta']; // opções: 'meta', 'tiktok', 'google'
+
 /** Meta keeps each version for about two years: https://developers.facebook.com/docs/graph-api/changelog */
 const META_GRAPH_URL = 'https://graph.facebook.com/v27.0';
 

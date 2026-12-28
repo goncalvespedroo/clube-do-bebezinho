@@ -32,7 +32,11 @@ npm test                             # os testes do painel usam o PHP; PHP_BIN a
 
 ## Pixels
 
-Em `/admin/`, no card **Pixels**, cole o ID da Meta, do TikTok ou do Google Analytics e salve. Vale na hora, sem build. A página mede a visita e o toque no botão (`Lead`; no Google, `generate_lead`). **Testar pixels** abre a página mostrando o que carregou e o que foi enviado; o teste envia eventos de verdade.
+Em `/admin/`, no card **Pixels**, cole o ID de cada plataforma e salve. Vale na hora, sem build. A página mede a visita e o toque no botão (`Lead`; no Google, `generate_lead`). **Testar pixels** abre a página mostrando o que carregou e o que foi enviado; o teste envia eventos de verdade.
+
+### Quais plataformas aparecem
+
+`PIXEL_OPTIONS`, em `public/_lib/config.php`, lista as plataformas deste site: `'meta'`, `'tiktok'` e `'google'`. Mude a lista, rode o build e publique. Quem fica de fora some do painel e para de medir, mas o que já estava salvo volta quando a plataforma volta para a lista. Sem `'meta'`, o token e o envio pelo servidor também ficam desligados.
 
 ### API de Conversões da Meta (token)
 
@@ -42,7 +46,7 @@ O token é secreto: fica em `storage/meta-token.json`, nunca volta para a tela e
 
 ### Quem troca os pixels
 
-Trocar pixel pelo painel é um extra: com `PIXELS_PANEL = false`, em `public/_lib/config.php`, só o acesso de suporte vê esse card. Para liberar para a cliente, mude para `true`, rode o build e publique. Os pixels já salvos funcionam nos dois casos.
+Trocar pixel pelo painel é um extra: com `PIXELS_PANEL = false`, em `public/_lib/config.php`, só o acesso de suporte vê esse card. Para liberar para a cliente, mude para `true`, rode o build e publique. Os pixels já salvos funcionam nos dois casos. Essa opção não depende de `PIXEL_OPTIONS`: uma decide quem vê o card, a outra o que aparece nele.
 
 Com algum pixel ligado, a página mostra o aviso de cookies e só mede quem aceita. Os IDs ficam em `storage/pixels.json`.
 
