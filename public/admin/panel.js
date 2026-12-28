@@ -28,6 +28,10 @@ if (pixelsForm) {
   const notice = pixelsForm.querySelector("[data-unsaved-notice]");
   // data-saved holds the saved value, which differs from the initial one after a refused save.
   const fields = [...pixelsForm.querySelectorAll("[data-saved]")];
+  const switchTexts = {
+    state: { on: "Ligado", off: "Pausado" },
+    access: { on: "A cliente vê e troca", off: "A cliente não vê" },
+  };
   let isSaving = false;
 
   const currentValue = (field) => {
@@ -38,7 +42,8 @@ if (pixelsForm) {
 
   const refresh = () => {
     for (const text of pixelsForm.querySelectorAll("[data-switch-text]")) {
-      text.textContent = text.parentElement.querySelector("input").checked ? "Ligado" : "Pausado";
+      const { on, off } = switchTexts[text.dataset.switchText];
+      text.textContent = text.parentElement.querySelector("input").checked ? on : off;
     }
     const message = hasChanges()
       ? "Alterações não salvas. Toque em Salvar pixels para valer na página."

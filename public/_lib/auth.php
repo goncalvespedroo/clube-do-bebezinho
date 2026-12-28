@@ -95,16 +95,19 @@ function isSupport(): bool
     return $hash !== null && is_string($key) && hash_equals(sessionKey($hash), $key);
 }
 
-/** Checked when showing the pixels card and again when saving it. */
-function canManagePixels(): bool
+/** The support sees every platform; the client, only the ones allowed. Checked when showing and when saving. */
+function manageablePlatforms(): array
 {
-    return isSupport() || (PIXELS_PANEL && isLoggedIn());
+    if (isSupport()) {
+        return PIXEL_PLATFORMS;
+    }
+
+    return isLoggedIn() ? clientPlatforms() : [];
 }
 
-/** The token field and the test code: only for the support, and only on a site that uses Meta. */
-function canManageMetaToken(): bool
+function canManagePixels(): bool
 {
-    return isSupport() && isset(availablePlatforms()['meta']);
+    return manageablePlatforms() !== [];
 }
 
 function openSession(string $passwordHash): void

@@ -27,10 +27,23 @@ const PIXEL_PLATFORMS = [
     ],
 ];
 
-/** The platforms of PIXEL_OPTIONS, in the order of PIXEL_PLATFORMS. */
-function availablePlatforms(): array
+/** The platforms that the support lets the client see and change, in the order of PIXEL_PLATFORMS. */
+function clientPlatforms(): array
 {
-    return array_intersect_key(PIXEL_PLATFORMS, array_flip(PIXEL_OPTIONS));
+    $allowed = readJson('pixel-access.json')['client'] ?? null;
+
+    return is_array($allowed)
+        ? array_filter(PIXEL_PLATFORMS, fn (string $platform) => in_array($platform, $allowed, true), ARRAY_FILTER_USE_KEY)
+        : [];
+}
+
+/** @param string[] $platforms */
+function saveClientPlatforms(array $platforms): void
+{
+    withStorageLock(fn () => writeJson('pixel-access.json', [
+        'client' => $platforms,
+        'updatedAt' => date(DATE_ATOM),
+    ]));
 }
 
 /** Returns the normalized ID, or null when it does not look like one of that platform. */
@@ -45,7 +58,7 @@ function validatePixelId(string $platform, mixed $value): ?string
     return preg_match(PIXEL_PLATFORMS[$platform]['pattern'], $id) === 1 ? $id : null;
 }
 
-/** @return array<string, array{id: string, active: bool}> Every platform with a valid saved ID, available or not. */
+/** @return array<string, array{id: string, active: bool}> Only platforms with a valid saved ID. */
 function savedPixels(): array
 {
     $saved = readJson('pixels.json') ?? [];
@@ -66,21 +79,21 @@ function savedPixels(): array
 /** @return array<string, string> Platform => ID. */
 function activePixels(): array
 {
-    $available = array_intersect_key(savedPixels(), availablePlatforms());
-    $active = array_filter($available, fn (array $pixel) => $pixel['active']);
+    $active = array_filter(savedPixels(), fn (array $pixel) => $pixel['active']);
 
     return array_map(fn (array $pixel) => $pixel['id'], $active);
 }
 
 /**
- * Replaces the available platforms and keeps the others as they were.
+ * Replaces the platforms that were in the form and keeps the others as they were.
  *
+ * @param array<string, mixed> $submitted Platform => anything.
  * @param array<string, array{id: string, active: bool}> $pixels
  */
-function savePixels(array $pixels): void
+function savePixels(array $submitted, array $pixels): void
 {
-    withStorageLock(function () use ($pixels): void {
-        $hidden = array_diff_key(savedPixels(), availablePlatforms());
-        writeJson('pixels.json', [...$hidden, ...$pixels, 'updatedAt' => date(DATE_ATOM)]);
+    withStorageLock(function () use ($submitted, $pixels): void {
+        $others = array_diff_key(savedPixels(), $submitted);
+        writeJson('pixels.json', [...$others, ...$pixels, 'updatedAt' => date(DATE_ATOM)]);
     });
 }

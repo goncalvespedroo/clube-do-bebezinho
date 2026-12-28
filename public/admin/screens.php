@@ -107,14 +107,27 @@ function pixelField(string $platform, array $settings, ?array $saved, bool $show
         . '<label class="switch"><input type="checkbox" role="switch" name="' . $platform . '_active" value="1"'
         . ' data-saved="' . ($isRunning ? '1' : '') . '" aria-labelledby="' . $platform . '_name ' . $platform . '_switch"'
         . ' aria-describedby="' . $platform . '_status"' . ($isOn ? ' checked' : '') . '>'
-        . '<span id="' . $platform . '_switch" data-switch-text>Ligar</span></label></div>'
+        . '<span id="' . $platform . '_switch" data-switch-text="state">Ligar</span></label></div>'
         . '<p id="' . $platform . '_status" class="pixel-status' . ($isRunning ? ' running' : '') . '">'
         . pixelStatus($saved) . '</p>'
         . '<p class="hint" id="' . $platform . '_hint">' . e($settings['hint']) . '</p>'
         . '<input type="text" name="' . $platform . '_id" value="' . e($id) . '" data-saved="' . e($savedId) . '"'
         . ' placeholder="Cole o ID aqui" aria-label="' . e($settings['idOf']) . '"'
         . ' aria-describedby="' . $platform . '_hint" autocomplete="off" autocapitalize="none" spellcheck="false">'
+        . (isSupport() ? clientAccessSwitch($platform, $showTyped) : '')
         . '</div>';
+}
+
+/** Only for the support: lets the client see and change this platform. */
+function clientAccessSwitch(string $platform, bool $showTyped): string
+{
+    $isAllowed = isset(clientPlatforms()[$platform]);
+    $isOn = $showTyped ? postText($platform . '_client') === '1' : $isAllowed;
+
+    return '<label class="switch"><input type="checkbox" role="switch" name="' . $platform . '_client" value="1"'
+        . ' data-saved="' . ($isAllowed ? '1' : '') . '" aria-labelledby="' . $platform . '_name ' . $platform . '_access"'
+        . ($isOn ? ' checked' : '') . '>'
+        . '<span id="' . $platform . '_access" data-switch-text="access">Liberar para a cliente</span></label>';
 }
 
 /** Only for the support. Never receives the token, just whether there is one. */
@@ -148,13 +161,13 @@ function pixelsCard(string $alerts, bool $showTyped): string
     $saved = savedPixels();
     $fields = '';
 
-    foreach (availablePlatforms() as $platform => $settings) {
+    foreach (manageablePlatforms() as $platform => $settings) {
         $fields .= pixelField($platform, $settings, $saved[$platform] ?? null, $showTyped);
     }
 
-    $hasToken = canManageMetaToken() && metaToken($saved['meta']['id'] ?? null) !== null;
-    $fields .= canManageMetaToken() ? metaTokenField($hasToken, $showTyped && postText('remove_meta_token') === '1') : '';
-    $test = activePixels() === [] ? '' : pixelTest($hasToken);
+    $hasToken = isSupport() && metaToken($saved['meta']['id'] ?? null) !== null;
+    $fields .= isSupport() ? metaTokenField($hasToken, $showTyped && postText('remove_meta_token') === '1') : '';
+    $test = array_intersect_key(activePixels(), manageablePlatforms()) === [] ? '' : pixelTest($hasToken);
 
     return '<section class="card" id="pixels"><h2 class="card-title">Pixels</h2>' . $alerts
         . '<p>Cole o ID de cada plataforma em que você anuncia. A página mede as visitas e os toques no botão do grupo.</p>'

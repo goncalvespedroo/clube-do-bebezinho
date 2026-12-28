@@ -38,9 +38,11 @@ A chave é a sua escolha; o selo abaixo do nome é o que vale na página agora: 
 
 A página mede a visita e o toque no botão (`Lead`; no Google, `generate_lead`). **Testar pixels** abre a página mostrando o que carregou e o que foi enviado; o teste envia eventos de verdade.
 
-### Quais plataformas aparecem
+### O que a cliente vê
 
-`PIXEL_OPTIONS`, em `public/_lib/config.php`, lista as plataformas deste site: `'meta'`, `'tiktok'` e `'google'`. Mude a lista, rode o build e publique. Quem fica de fora some do painel e para de medir, mas o que já estava salvo volta quando a plataforma volta para a lista. Sem `'meta'`, o token e o envio pelo servidor também ficam desligados.
+No acesso de suporte aparecem todas as plataformas. Em cada uma, a chave **A cliente vê e troca** libera aquela plataforma para a cliente; por padrão, ela não vê nenhuma. Vale ao salvar, sem build, e fica em `storage/pixel-access.json`.
+
+Liberar não liga nem desliga o pixel: o que ela não vê continua medindo, e nada do que ela salva mexe nele. O token da Meta é sempre só do suporte.
 
 ### API de Conversões da Meta (token)
 
@@ -48,9 +50,7 @@ No acesso de suporte, o card **Pixels** tem o campo do token, gerado no Gerencia
 
 O token é secreto: fica em `storage/meta-token.json`, nunca volta para a tela e vale para um pixel só. Trocar o ID da Meta apaga o token. A versão da API fica em `META_GRAPH_URL`, em `public/_lib/config.php`.
 
-### Quem troca os pixels
-
-Trocar pixel pelo painel é um extra: com `PIXELS_PANEL = false`, em `public/_lib/config.php`, só o acesso de suporte vê esse card. Para liberar para a cliente, mude para `true`, rode o build e publique. Os pixels já salvos funcionam nos dois casos. Essa opção não depende de `PIXEL_OPTIONS`: uma decide quem vê o card, a outra o que aparece nele.
+### Cookies
 
 Com algum pixel ligado, a página mostra o aviso de cookies e só mede quem aceita. Os IDs ficam em `storage/pixels.json`.
 

@@ -40,6 +40,7 @@ storage/                # FORA da pasta pública e do Git
   link.json
   auth.json
   pixels.json           # criado ao salvar o primeiro pixel
+  pixel-access.json     # plataformas que a cliente pode ver e trocar
   meta-token.json       # token da API de Conversões, se houver
 storage.example/        # modelos sem dados reais
 ```
@@ -90,7 +91,8 @@ Ordem dos blocos:
 ## Pixels
 
 - Meta, TikTok e Google Analytics (`G-`). Os IDs vêm de `storage/pixels.json`, salvos no `/admin/`, e a página os lê em `/medicao/`. Nunca em `site.ts` nem em componente.
-- `PIXEL_OPTIONS`, em `_lib/config.php`, lista as plataformas do site. Fora da lista, a plataforma não aparece no painel, não é salva nem sai em `/medicao/`, mas o ID e o token já salvos ficam guardados. Sem `'meta'`, somem também o token e o `Lead` pelo servidor.
+- O suporte vê e troca todas as plataformas. A cliente só vê as que o suporte liberar no painel, uma a uma; por padrão, nenhuma. A escolha fica em `storage/pixel-access.json`.
+- Liberar não liga nem desliga: pixel que a cliente não vê continua medindo, e o que ela salva nunca mexe nele. O token é sempre só do suporte.
 - Aceitar só o ID, validado por plataforma em `_lib/pixels.php`. Nunca aceitar código ou script colado.
 - Nenhum script de pixel carrega sem ID ligado no painel **e** aceite no aviso de cookies. O link "Cookies" no rodapé permite mudar a escolha.
 - Visita ao carregar; `Lead` no clique do botão, uma vez por clique (`generate_lead` no Google).
@@ -121,7 +123,7 @@ Pensado para uma pessoa leiga, usando o celular. Três telas; a inicial tem um c
 1. **Login**: uma senha só, sem usuário.
 2. **Painel**, com dois cards.
    - **Grupo do WhatsApp**: mostra o link atual, um campo para o novo e o botão Salvar. Confirma o sucesso com clareza e oferece "Testar link".
-   - **Pixels**: um ID e um liga/desliga por plataforma, e "Testar pixels". A cliente só vê com `PIXELS_PANEL = true` em `_lib/config.php`; o suporte vê sempre. Mostra só as plataformas de `PIXEL_OPTIONS`, que não muda quem vê o card. Conferir a permissão também ao salvar.
+   - **Pixels**: um ID e um liga/desliga por plataforma, e "Testar pixels". O suporte vê tudo e, em cada uma, a chave que libera para a cliente. Ela vê só as liberadas; sem nenhuma, o card não aparece. Conferir a permissão também ao salvar.
      - A chave mostra a escolha ("Ligado" ou "Pausado"); o selo mostra o que está salvo e vale na página. Nada vale antes de salvar.
      - Os campos são sempre editáveis, com a chave ligada ou não. Pausar guarda o ID e o token. Ligar sem ID é recusado.
      - Depois de um erro, manter o que foi digitado, menos o token.

@@ -34,12 +34,9 @@ function disableSupport() {
 }
 
 const allPlatforms = ["meta", "tiktok", "google"];
-/** Same edit made by hand in config.php to choose the platforms of a site. */
-function setPixelOptions(platforms: string[]) {
-  const config = join(root, "public_html", "_lib", "config.php");
-  const text = readFileSync(config, "utf8");
-  const list = platforms.map((platform) => `'${platform}'`).join(", ");
-  writeFileSync(config, text.replace(/PIXEL_OPTIONS = \[.*?\];/, `PIXEL_OPTIONS = [${list}];`));
+/** The platforms that the support lets the client see. */
+function allowClient(platforms: string[]) {
+  writeStorage("pixel-access.json", { client: platforms });
 }
 
 function savedLink(): unknown {
@@ -92,7 +89,6 @@ class Visitor {
 
 before(async () => {
   cpSync("public", join(root, "public_html"), { recursive: true });
-  setPixelOptions(allPlatforms);
   passwordHash = execFileSync(php, [
     "-r",
     "echo password_hash($argv[1], PASSWORD_DEFAULT);",
@@ -422,11 +418,6 @@ describe("/admin/", () => {
 describe("pixels", () => {
   const all = { meta: "123456789012345", tiktok: "C4ABCDEFGHIJ12345678", google: "G-ABC1234567" };
   const publicPixels = async (): Promise<unknown> => (await fetch(`${origin}/medicao/`)).json();
-  const config = join(root, "public_html", "_lib", "config.php");
-  const setClientPanel = (isOn: boolean) => {
-    const text = readFileSync(config, "utf8");
-    writeFileSync(config, text.replace(/PIXELS_PANEL = \w+;/, `PIXELS_PANEL = ${String(isOn)};`));
-  };
   /** The saved situation shown under the name of the platform. */
   const status = (visitor: Visitor, platform: string) =>
     new RegExp(`id="${platform}_status"[^>]*>([^<]*)<`).exec(visitor.html)?.[1];
@@ -440,14 +431,14 @@ describe("pixels", () => {
   };
 
   beforeEach(() => {
-    setClientPanel(true);
+    allowClient(allPlatforms);
   });
   after(() => {
     disableSupport();
   });
 
-  it("hides the card from the client who did not hire it, and refuses her POST", async () => {
-    setClientPanel(false);
+  it("hides the card from the client without any pixel allowed, and refuses her POST", async () => {
+    allowClient([]);
     writeStorage("pixels.json", { meta: { id: all.meta, active: true } });
     const owner = await save({ meta_id: "999999999999999", meta_active: "1" });
     assert.match(owner.html, /Grupo do WhatsApp/);
@@ -456,7 +447,7 @@ describe("pixels", () => {
   });
 
   it("always lets the support change the pixels", async () => {
-    setClientPanel(false);
+    allowClient([]);
     enableSupport();
     const pedro = await save({ meta_id: all.meta, meta_active: "1" }, undefined, supportPassword);
     disableSupport();
@@ -557,7 +548,12 @@ describe("pixels", () => {
     assert.deepEqual(await publicPixels(), { meta: all.meta });
     assert.equal(status(owner, "tiktok"), "Sem ID");
 
-    const other = await save({ meta_id: all.meta, meta_active: "1", tiktok_active: "1" });
+    const other = await save({
+      meta_id: all.meta,
+      meta_active: "1",
+      tiktok_id: "",
+      tiktok_active: "1",
+    });
     assert.match(other.html, /Cole o ID do TikTok para ligar o pixel/);
   });
 
@@ -571,7 +567,7 @@ describe("pixels", () => {
 
   it("tells the truth without JavaScript, and never runs an old or inline script", async () => {
     const owner = await save({ meta_id: all.meta });
-    const text = /data-switch-text>([^<]*)</.exec(owner.html)?.[1];
+    const text = /data-switch-text="state">([^<]*)</.exec(owner.html)?.[1];
     assert.equal(text, "Ligar");
     assert.match(owner.html, /<script src="\/admin\/panel\.js\?v=\d+" defer><\/script>/);
     assert.equal(owner.html.match(/<script/g)?.length, 1);
@@ -606,97 +602,107 @@ describe("pixels", () => {
   });
 });
 
-describe("plataformas do site (PIXEL_OPTIONS)", () => {
+describe("o que a cliente vê dos pixels", () => {
   const ids = { meta: "123456789012345", tiktok: "C4ABCDEFGHIJ12345678", google: "G-ABC1234567" };
   const shown = (visitor: Visitor) =>
     [...visitor.html.matchAll(/name="(\w+)_id"/g)].map((match) => match[1]);
+  const allowed = (visitor: Visitor) =>
+    [...visitor.html.matchAll(/name="(\w+)_client"[^>]* checked/g)].map((match) => match[1]);
   const publicPixels = async (): Promise<unknown> => (await fetch(`${origin}/medicao/`)).json();
   const savedPixels = () =>
     JSON.parse(readFileSync(join(storage, "pixels.json"), "utf8")) as Record<string, unknown>;
-  const support = async () => {
-    const pedro = new Visitor();
-    await pedro.login(supportPassword);
-    return pedro;
+  const enter = async (password: string) => {
+    const visitor = new Visitor();
+    await visitor.login(password);
+    return visitor;
   };
+  const on = (id: string) => ({ id, active: true });
 
   before(() => {
     enableSupport();
   });
   after(() => {
     disableSupport();
-    setPixelOptions(allPlatforms);
   });
 
-  it("shows only the listed platforms, always in the same order", async () => {
-    setPixelOptions(["meta"]);
-    const pedro = await support();
-    assert.deepEqual(shown(pedro), ["meta"]);
-    assert.match(pedro.html, /name="meta_token"/);
-    setPixelOptions(["google", "meta"]);
-    await pedro.open();
-    assert.deepEqual(shown(pedro), ["meta", "google"]);
-    setPixelOptions(["google", "tiktok", "meta"]);
-    await pedro.open();
+  it("shows everything to the support, and nothing to the client until it is allowed", async () => {
+    const pedro = await enter(supportPassword);
     assert.deepEqual(shown(pedro), allPlatforms);
+    assert.deepEqual(allowed(pedro), []);
+    assert.match(pedro.html, /name="meta_token"/);
+    assert.doesNotMatch((await enter(firstPassword)).html, /id="pixels"/);
   });
 
-  it("does not publish an old ID of a platform out of the list", async () => {
-    setPixelOptions(["meta"]);
-    writeStorage("pixels.json", {
-      meta: { id: ids.meta, active: true },
-      tiktok: { id: ids.tiktok, active: true },
-    });
+  it("lets the support choose, in the panel, what the client sees", async () => {
+    const pedro = await enter(supportPassword);
+    const owner = await enter(firstPassword);
+    const fields = { meta_id: ids.meta, meta_active: "1", tiktok_id: "", google_id: "" };
+
+    await pedro.submit("change_pixels", { ...fields, meta_client: "1", google_client: "1" });
+    assert.match(pedro.html, /A cliente agora vê: Meta e Google Analytics\./);
+    assert.deepEqual(allowed(pedro), ["meta", "google"]);
+    await owner.open();
+    assert.deepEqual(shown(owner), ["meta", "google"]);
+    assert.doesNotMatch(owner.html, /TikTok|_client"|meta_token|name="codigo"/);
+
+    await pedro.submit("change_pixels", { ...fields, meta_client: "1", google_client: "1" });
+    assert.doesNotMatch(pedro.html, /A cliente agora/);
+
+    await pedro.submit("change_pixels", fields);
+    assert.match(pedro.html, /A cliente agora não vê nenhum pixel\./);
+    await owner.open();
+    assert.doesNotMatch(owner.html, /id="pixels"/);
     assert.deepEqual(await publicPixels(), { meta: ids.meta });
   });
 
-  it("ignores a POST for a platform out of the list", async () => {
-    setPixelOptions(["meta"]);
-    const pedro = await support();
-    await pedro.submit("change_pixels", {
-      meta_id: ids.meta,
-      meta_active: "1",
+  it("keeps running the pixels that the client does not see, and never changes them", async () => {
+    allowClient(["tiktok"]);
+    const google = { id: ids.google, active: false };
+    writeStorage("pixels.json", { meta: on(ids.meta), google });
+    const owner = await enter(firstPassword);
+    await owner.submit("change_pixels", {
       tiktok_id: ids.tiktok,
       tiktok_active: "1",
+      meta_id: "999999999999999",
       google_id: "not an ID",
+      meta_client: "1",
     });
-    assert.match(pedro.html, /Salvo! Meta está rodando na página\.</);
-    assert.deepEqual(Object.keys(savedPixels()).sort(), ["meta", "updatedAt"]);
-  });
-
-  it("keeps the saved IDs of the platforms out of the list", async () => {
-    setPixelOptions(["meta"]);
-    const google = { id: ids.google, active: false };
-    const tiktok = { id: ids.tiktok, active: true };
-    writeStorage("pixels.json", { meta: { id: ids.meta, active: true }, tiktok, google });
-    const pedro = await support();
-    await pedro.submit("change_pixels", { tiktok_id: "", google_id: "G-OTHER12345" });
-    assert.match(pedro.html, /Salvo! Meta foi removido e não mede nada\.</);
-    const saved = savedPixels();
-    assert.deepEqual(
-      [saved["meta"], saved["tiktok"], saved["google"]],
-      [undefined, tiktok, google],
-    );
-    setPixelOptions(allPlatforms);
-    assert.deepEqual(await publicPixels(), { tiktok: ids.tiktok });
-  });
-
-  it("does not decide who sees the card: that is PIXELS_PANEL", async () => {
-    const config = join(root, "public_html", "_lib", "config.php");
-    const original = readFileSync(config, "utf8");
-    const setClientPanel = (isOn: boolean) => {
-      const text = readFileSync(config, "utf8");
-      writeFileSync(config, text.replace(/PIXELS_PANEL = \w+;/, `PIXELS_PANEL = ${String(isOn)};`));
-    };
-    const owner = new Visitor();
-    await owner.login(firstPassword);
-    setPixelOptions(["tiktok"]);
-    setClientPanel(false);
-    await owner.open();
-    assert.deepEqual(shown(owner), []);
-    setClientPanel(true);
+    assert.match(owner.html, /Salvo! TikTok está rodando na página\.</);
+    const { meta, google: savedGoogle } = savedPixels();
+    assert.deepEqual([meta, savedGoogle], [on(ids.meta), google]);
+    assert.deepEqual(await publicPixels(), { meta: ids.meta, tiktok: ids.tiktok });
     await owner.open();
     assert.deepEqual(shown(owner), ["tiktok"]);
-    writeFileSync(config, original);
+  });
+
+  it("does not erase a pixel allowed while her panel was already open", async () => {
+    allowClient(["tiktok"]);
+    const token = "EAAtoken".padEnd(80, "x");
+    writeStorage("pixels.json", { meta: on(ids.meta) });
+    writeStorage("meta-token.json", { pixelId: ids.meta, token });
+    const owner = await enter(firstPassword);
+    allowClient(["meta", "tiktok"]);
+    await owner.submit("change_pixels", { tiktok_id: ids.tiktok });
+    assert.deepEqual(await publicPixels(), { meta: ids.meta });
+    const saved = JSON.parse(readFileSync(join(storage, "meta-token.json"), "utf8")) as unknown;
+    assert.deepEqual(saved, { pixelId: ids.meta, token });
+  });
+
+  it("keeps the choice after a refused save, and ignores a corrupted file", async () => {
+    allowClient(["google"]);
+    const pedro = await enter(supportPassword);
+    await pedro.submit("change_pixels", { meta_id: "abc", meta_client: "1" });
+    assert.match(pedro.html, /Confira se copiou/);
+    assert.deepEqual(allowed(pedro), ["meta"]);
+    const owner = await enter(firstPassword);
+    assert.deepEqual(shown(owner), ["google"]);
+
+    for (const broken of [{ client: "meta" }, { client: ["<b>", 3, null] }, []]) {
+      writeStorage("pixel-access.json", broken);
+      await owner.open();
+      assert.match(owner.html, /Grupo do WhatsApp/);
+      assert.doesNotMatch(owner.html, /id="pixels"/);
+    }
   });
 });
 
@@ -797,30 +803,18 @@ describe("Lead pelo servidor", () => {
     assert.equal(body["test_event_code"], "TEST123");
   });
 
-  it("sends nothing when Meta is not an option of the site, and keeps the token", async () => {
-    setPixelOptions(["tiktok", "google"]);
-    try {
-      assert.equal(await lead(), "off");
-      const pedro = new Visitor();
-      await pedro.login(supportPassword);
-      assert.match(pedro.html, /id="pixels"/);
-      assert.doesNotMatch(pedro.html, /meta_token|name="codigo"/);
-
-      await pedro.submit("change_pixels", {
-        tiktok_id: "C4ABCDEFGHIJ12345678",
-        tiktok_active: "1",
-      });
-      assert.match(pedro.html, /Salvo! TikTok está rodando na página\.</);
-      assert.doesNotMatch(pedro.html, /name="codigo"/);
-      assert.deepEqual(savedToken(), { pixelId: pixel, token });
-
-      await pedro.submit("change_pixels", { meta_token: "Z".repeat(80), remove_meta_token: "1" });
-      assert.match(pedro.html, /Salvo!/);
-      assert.deepEqual(savedToken(), { pixelId: pixel, token });
-      assert.equal(received.length, 0);
-    } finally {
-      setPixelOptions(allPlatforms);
-    }
+  it("keeps sending when the client does not see Meta, and she never touches the token", async () => {
+    allowClient(["tiktok"]);
+    const owner = new Visitor();
+    await owner.login(firstPassword);
+    await owner.submit("change_pixels", {
+      tiktok_id: "",
+      meta_id: "",
+      meta_token: "Z".repeat(80),
+      remove_meta_token: "1",
+    });
+    assert.match(owner.html, /Salvo!/);
+    assert.deepEqual(savedToken(), { pixelId: pixel, token });
     assert.equal(await lead(), "sent");
   });
 
@@ -932,8 +926,7 @@ describe("Lead pelo servidor", () => {
   });
 
   it("hides the token from the client and ignores what she sends", async () => {
-    const before = readFileSync(config, "utf8");
-    writeFileSync(config, before.replace(/PIXELS_PANEL = \w+;/, "PIXELS_PANEL = true;"));
+    allowClient(["meta"]);
     const owner = new Visitor();
     await owner.login(firstPassword);
     assert.match(owner.html, /id="pixels"/);
@@ -944,7 +937,6 @@ describe("Lead pelo servidor", () => {
       meta_token: "Z".repeat(80),
       remove_meta_token: "1",
     });
-    writeFileSync(config, before);
     assert.deepEqual(savedToken(), { pixelId: pixel, token });
   });
 });

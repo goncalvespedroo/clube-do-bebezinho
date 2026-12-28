@@ -127,9 +127,15 @@ function handlePasswordChange(): string
 /** All or nothing: returns the error message when any ID is wrong. A successful save redirects. */
 function handlePixelsChange(): string
 {
+    // A platform allowed while the panel was open is not in the form, and must not be erased.
+    $submitted = array_filter(
+        manageablePlatforms(),
+        fn (string $platform) => isset($_POST[$platform . '_id']),
+        ARRAY_FILTER_USE_KEY
+    );
     $pixels = [];
 
-    foreach (availablePlatforms() as $platform => $settings) {
+    foreach ($submitted as $platform => $settings) {
         $typed = trim(postText($platform . '_id'));
         $isOn = postText($platform . '_active') === '1';
 
@@ -154,7 +160,7 @@ function handlePixelsChange(): string
     $newToken = null;
 
     // The field exists only for the support, so a value sent by the client is ignored.
-    if (canManageMetaToken() && trim(postText('meta_token')) !== '') {
+    if (isSupport() && trim(postText('meta_token')) !== '') {
         $newToken = validateMetaToken(postText('meta_token'));
 
         if ($newToken === null) {
@@ -166,20 +172,46 @@ function handlePixelsChange(): string
         }
     }
 
-    $removesToken = canManageMetaToken() && postText('remove_meta_token') === '1';
+    $removesToken = isSupport() && postText('remove_meta_token') === '1';
 
     $before = savedPixels();
-    savePixels($pixels);
+    savePixels($submitted, $pixels);
 
     if ($newToken !== null) {
         saveMetaToken((string) $metaId, $newToken);
-    } elseif ($removesToken || (isset(availablePlatforms()['meta']) && metaToken($metaId) === null)) {
-        // Also covers a new pixel ID: the old token does not work for it. Without Meta in the
-        // options the ID is not in the form, so the token stays.
+    } elseif ($removesToken || (isset($submitted['meta']) && metaToken($metaId) === null)) {
+        // Also covers a new pixel ID: the old token does not work for it.
         deleteMetaToken();
     }
 
-    finish(savedPixelsMessage($before, $pixels), 'pixels');
+    finish(savedPixelsMessage($before, $pixels) . (isSupport() ? saveClientAccess($submitted) : ''), 'pixels');
+}
+
+/** Only for the support. Returns the sentence to add to the message, empty when nothing changed. */
+function saveClientAccess(array $submitted): string
+{
+    $before = clientPlatforms();
+    $after = array_filter(
+        PIXEL_PLATFORMS,
+        fn (string $platform) => isset($submitted[$platform])
+            ? postText($platform . '_client') === '1'
+            : isset($before[$platform]),
+        ARRAY_FILTER_USE_KEY
+    );
+
+    if ($after === $before) {
+        return '';
+    }
+
+    saveClientPlatforms(array_keys($after));
+    $names = array_column($after, 'name');
+    $last = array_pop($names);
+
+    return match (true) {
+        $last === null => ' A cliente agora não vê nenhum pixel.',
+        $names === [] => ' A cliente agora vê: ' . $last . '.',
+        default => ' A cliente agora vê: ' . implode(', ', $names) . ' e ' . $last . '.',
+    };
 }
 
 /** Says what is valid now, one platform at a time. */
@@ -187,11 +219,11 @@ function savedPixelsMessage(array $before, array $after): string
 {
     $sentences = [];
 
-    foreach (availablePlatforms() as $platform => $settings) {
+    foreach (PIXEL_PLATFORMS as $platform => $settings) {
         if (isset($after[$platform])) {
             $sentences[] = $settings['name']
                 . ($after[$platform]['active'] ? ' está rodando na página.' : ' está pausado e não mede nada.');
-        } elseif (isset($before[$platform])) {
+        } elseif (isset($before[$platform]) && !isset(savedPixels()[$platform])) {
             $sentences[] = $settings['name'] . ' foi removido e não mede nada.';
         }
     }

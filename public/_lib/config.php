@@ -16,15 +16,6 @@ const MAX_PASSWORD_ATTEMPTS = 5;
 const BLOCK_SECONDS = 15 * 60;
 const SESSION_IDLE_SECONDS = 30 * 60;
 
-/**
- * Paid extra. true lets the client change the pixels in the panel. The support access always
- * can, and the pixels already saved keep working either way.
- */
-const PIXELS_PANEL = false;
-
-/** Platforms available on this site. The others stay hidden and off, but keep what was saved. */
-const PIXEL_OPTIONS = ['meta']; // opções: 'meta', 'tiktok', 'google'
-
 /** Meta keeps each version for about two years: https://developers.facebook.com/docs/graph-api/changelog */
 const META_GRAPH_URL = 'https://graph.facebook.com/v27.0';
 

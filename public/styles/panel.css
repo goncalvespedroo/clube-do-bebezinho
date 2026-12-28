@@ -239,7 +239,7 @@ input::placeholder {
 }
 
 /* Follows the switch. The fields keep their own background and border, so they still look editable. */
-.pixel:has([role="switch"]:not(:checked)) {
+.pixel:has(.pixel-header input:not(:checked)) {
   background: var(--brand-peach);
 }
 
