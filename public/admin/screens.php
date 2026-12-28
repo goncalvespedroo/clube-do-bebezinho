@@ -95,6 +95,31 @@ function pixelField(string $platform, array $settings, ?array $saved, bool $show
         . ($isActive ? ' checked' : '') . '><span>Ligado</span></label></fieldset>';
 }
 
+/** Only for the support. Never receives the token, just whether there is one. */
+function metaTokenField(bool $hasToken): string
+{
+    return '<fieldset class="pixel"><legend>Token da API de Conversões (Meta)</legend>'
+        . '<p class="hint" id="meta_token_hint">Opcional. Envia o Lead também pelo servidor, para contar quem usa bloqueador. '
+        . ($hasToken ? 'Já há um token salvo; deixe em branco para mantê-lo.' : 'Nenhum token salvo.') . '</p>'
+        . '<input type="password" name="meta_token" placeholder="' . ($hasToken ? 'Token salvo' : 'Cole o token')
+        . '" aria-label="Token da API de Conversões" aria-describedby="meta_token_hint" autocomplete="new-password">'
+        . ($hasToken ? '<label class="switch"><input type="checkbox" name="remove_meta_token" value="1">'
+            . '<span>Remover o token ao salvar</span></label>' : '')
+        . '</fieldset>';
+}
+
+/** The test code makes the server event show up in the test tab of Meta. */
+function pixelTest(bool $hasToken): string
+{
+    $code = $hasToken ? '<label for="codigo">Código de teste da Meta</label>'
+        . '<p class="hint" id="codigo_hint">Opcional. Fica em Testar eventos, no Gerenciador de Eventos. Exemplo: TEST12345.</p>'
+        . '<input type="text" id="codigo" name="codigo" aria-describedby="codigo_hint" autocomplete="off" spellcheck="false">' : '';
+
+    return '<form method="get" action="/" target="_blank"><input type="hidden" name="teste-pixels" value="1">' . $code
+        . '<button class="button secondary" type="submit">Testar pixels</button></form>'
+        . '<p class="hint">O teste mostra o que cada pixel enviou e conta como uma visita de verdade.</p>';
+}
+
 function pixelsCard(string $alerts, bool $showTyped): string
 {
     $saved = savedPixels();
@@ -104,9 +129,9 @@ function pixelsCard(string $alerts, bool $showTyped): string
         $fields .= pixelField($platform, $settings, $saved[$platform] ?? null, $showTyped);
     }
 
-    $test = activePixels() === [] ? ''
-        : '<a class="button secondary" href="/?teste-pixels=1" target="_blank" rel="noopener">Testar pixels</a>'
-            . '<p class="hint">O teste mostra o que cada pixel enviou e conta como uma visita de verdade.</p>';
+    $hasToken = isSupport() && metaToken($saved['meta']['id'] ?? null) !== null;
+    $fields .= isSupport() ? metaTokenField($hasToken) : '';
+    $test = activePixels() === [] ? '' : pixelTest($hasToken);
 
     return '<section class="card" id="pixels"><h2 class="card-title">Pixels</h2>' . $alerts
         . '<p>Cole o ID de cada plataforma em que você anuncia. A página mede as visitas e os toques no botão do grupo.</p>'

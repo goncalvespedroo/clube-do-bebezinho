@@ -145,7 +145,33 @@ function handlePixelsChange(): string
         $pixels[$platform] = ['id' => $id, 'active' => postText($platform . '_active') === '1'];
     }
 
+    $metaId = $pixels['meta']['id'] ?? null;
+    $newToken = null;
+
+    // The field exists only for the support, so a value sent by the client is ignored.
+    if (isSupport() && trim(postText('meta_token')) !== '') {
+        $newToken = validateMetaToken(postText('meta_token'));
+
+        if ($newToken === null) {
+            return 'O token da Meta não parece certo, então nada foi alterado. Copie o token inteiro, sem espaços.';
+        }
+
+        if ($metaId === null) {
+            return 'Para salvar o token, preencha também o ID da Meta. Nada foi alterado.';
+        }
+    }
+
+    $removesToken = isSupport() && postText('remove_meta_token') === '1';
+
     savePixels($pixels);
+
+    if ($newToken !== null) {
+        saveMetaToken((string) $metaId, $newToken);
+    } elseif ($removesToken || metaToken($metaId) === null) {
+        // Also covers a new pixel ID: the old token does not work for it.
+        deleteMetaToken();
+    }
+
     finish(
         activePixels() === []
             ? 'Salvo! Nenhum pixel está ativo na página agora.'

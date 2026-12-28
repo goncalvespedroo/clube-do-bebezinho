@@ -11,4 +11,5 @@ require __DIR__ . '/storage.php';
 require __DIR__ . '/invite.php';
 require __DIR__ . '/pixels.php';
 require __DIR__ . '/auth.php';
+require __DIR__ . '/meta.php';
 require __DIR__ . '/view.php';

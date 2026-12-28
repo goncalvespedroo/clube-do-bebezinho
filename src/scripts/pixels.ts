@@ -7,7 +7,7 @@ export type PixelListener = (platform: Platform, event: PixelEvent) => void;
 interface Pixel {
   /** Installs the vendor queue, sends the visit and returns the script to download. */
   start: (id: string) => string;
-  lead: () => void;
+  lead: (eventId: string) => void;
 }
 
 /* The queues below follow the snippets published by each vendor, which expect `arguments`. */
@@ -28,8 +28,8 @@ const pixels: Record<Platform, Pixel> = {
       fbq("track", "PageView");
       return "https://connect.facebook.net/en_US/fbevents.js";
     },
-    lead() {
-      window.fbq?.("track", "Lead");
+    lead(eventId) {
+      window.fbq?.("track", "Lead", {}, { eventID: eventId });
     },
   },
   tiktok: {
@@ -100,7 +100,10 @@ export async function fetchPixelIds(): Promise<PixelIds> {
 }
 
 /** Starts every pixel and returns the function that sends the Lead to all of them. */
-export function startPixels(ids: PixelIds, notify: PixelListener = () => undefined): () => void {
+export function startPixels(
+  ids: PixelIds,
+  notify: PixelListener = () => undefined,
+): (eventId: string) => void {
   /** One broken pixel must not stop the others. */
   const forEachPixel = (event: PixelEvent, action: (platform: Platform) => void) => {
     for (const platform of activePlatforms(ids)) {
@@ -126,9 +129,9 @@ export function startPixels(ids: PixelIds, notify: PixelListener = () => undefin
     document.head.append(script);
   });
 
-  return () => {
+  return (eventId) => {
     forEachPixel("lead", (platform) => {
-      pixels[platform].lead();
+      pixels[platform].lead(eventId);
     });
   };
 }

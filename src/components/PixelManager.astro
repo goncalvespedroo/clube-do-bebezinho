@@ -45,6 +45,12 @@ const buttonClass =
   } from "../scripts/consent.ts";
   import { setLeadTracker } from "../scripts/leadTracker.ts";
   import {
+    createEventId,
+    sendServerLead,
+    testServerLead,
+    type ServerLeadStatus,
+  } from "../scripts/serverLead.ts";
+  import {
     activePlatforms,
     fetchPixelIds,
     startPixels,
@@ -55,6 +61,16 @@ const buttonClass =
 
   const names: Record<Platform, string> = { meta: "Facebook", tiktok: "TikTok", google: "Google" };
   const find = (selector: string) => document.querySelector<HTMLElement>(selector);
+
+  const serverMessages: Record<ServerLeadStatus, string> = {
+    sent: "a Meta recebeu o Lead ✓",
+    off: "desligado (sem token no painel)",
+    invalid_token: "token inválido ou vencido ✗ Gere outro na Meta.",
+    rejected: "a Meta recusou ✗ Confira se o token é deste pixel.",
+    unreachable: "sem resposta da Meta ✗ Tente de novo.",
+    limited: "muitos testes seguidos. Espere 10 minutos.",
+    refused: "pedido recusado ✗",
+  };
 
   /** Opened by the panel. Shows each step and keeps the button from leaving the page. */
   function startTest(ids: PixelIds) {
@@ -88,7 +104,23 @@ const buttonClass =
         ? "Nenhum pixel ligado no painel."
         : "Toque no botão do grupo para testar o Lead. Depois confira na plataforma se os eventos chegaram.";
     box.hidden = false;
-    setLeadTracker(rows.size === 0 ? undefined : startPixels(ids, notify), { staysOnPage: true });
+    if (rows.size === 0) return;
+
+    const trackLead = startPixels(ids, notify);
+    const serverRow = document.createElement("li");
+    setLeadTracker(
+      () => {
+        const eventId = createEventId();
+        trackLead(eventId);
+        if (!ids.meta) return;
+        serverRow.textContent = "Facebook pelo servidor: enviando…";
+        list.append(serverRow);
+        void testServerLead(eventId).then((status) => {
+          serverRow.textContent = `Facebook pelo servidor: ${serverMessages[status]}`;
+        });
+      },
+      { staysOnPage: true },
+    );
   }
 
   function startVisit(ids: PixelIds) {
@@ -102,7 +134,12 @@ const buttonClass =
     const apply = (consent: Consent) => {
       if (consent === "accepted" && !isRunning) {
         isRunning = true;
-        setLeadTracker(startPixels(ids));
+        const trackLead = startPixels(ids);
+        setLeadTracker(() => {
+          const eventId = createEventId();
+          if (ids.meta) sendServerLead(eventId);
+          trackLead(eventId);
+        });
       } else if (consent === "refused" && isRunning) {
         // A running pixel cannot be unloaded, so the page starts over without it.
         clearTrackingCookies();

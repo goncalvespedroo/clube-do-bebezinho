@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawn, type ChildProcess } from "node:child_process";
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createServer as createHttpServer, type Server } from "node:http";
 import { createServer, type AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -510,6 +511,184 @@ describe("pixels", () => {
     writeStorage("auth.json", { passwordHash, mustChange: true });
     await save(fields);
     assert.deepEqual(await publicPixels(), {});
+  });
+});
+
+describe("Lead pelo servidor", () => {
+  const pixel = "123456789012345";
+  const token = "EAAtoken".padEnd(80, "x");
+  const eventId = "0123456789abcdef0123456789abcdef";
+  const config = join(root, "public_html", "_lib", "config.php");
+  const received: { url: string; body: Record<string, unknown> }[] = [];
+  let answer: unknown;
+  let meta: Server;
+
+  before(async () => {
+    enableSupport();
+    meta = createHttpServer((request, response) => {
+      let text = "";
+      request.on("data", (chunk: Buffer) => (text += chunk.toString()));
+      request.on("end", () => {
+        received.push({
+          url: request.url ?? "",
+          body: JSON.parse(text) as Record<string, unknown>,
+        });
+        response.end(JSON.stringify(answer));
+      });
+    });
+    await new Promise<void>((resolve) => meta.listen(0, "127.0.0.1", resolve));
+    const { port } = meta.address() as AddressInfo;
+    const text = readFileSync(config, "utf8");
+    writeFileSync(
+      config,
+      text.replace(/META_GRAPH_URL = '[^']+'/, `META_GRAPH_URL = 'http://127.0.0.1:${port}/v0'`),
+    );
+  });
+  after(() => {
+    disableSupport();
+    meta.close();
+  });
+  beforeEach(() => {
+    received.length = 0;
+    answer = { events_received: 1 };
+    writeStorage("pixels.json", { meta: { id: pixel, active: true } });
+    writeStorage("meta-token.json", { pixelId: pixel, token });
+  });
+
+  const lead = async (
+    fields: Record<string, string> = {},
+    headers: Record<string, string> = {},
+  ) => {
+    const response = await fetch(`${origin}/medicao/lead/`, {
+      method: "POST",
+      headers: { origin, "user-agent": "Test phone", ...headers },
+      body: new URLSearchParams({ event_id: eventId, ...fields }),
+    });
+    const text = await response.text();
+    assert.ok(!text.includes(token));
+    return (JSON.parse(text) as { status: string }).status;
+  };
+  const savedToken = () => {
+    try {
+      return JSON.parse(readFileSync(join(storage, "meta-token.json"), "utf8")) as unknown;
+    } catch {
+      return null;
+    }
+  };
+
+  it("sends the event with the ID and the data of the browser", async () => {
+    const cookie = "_fbp=fb.1.1700000000000.123456; _fbc=fb.1.1700000000000.AbC-dEf";
+    assert.equal(await lead({ fbclid: "Other" }, { cookie }), "sent");
+    const [{ url, body } = { url: "", body: {} }] = received;
+    const [event = {}] = body["data"] as Record<string, unknown>[];
+    assert.equal(url, `/v0/${pixel}/events`);
+    assert.equal(body["access_token"], token);
+    assert.equal(body["test_event_code"], undefined);
+    assert.ok(Math.abs(Number(event["event_time"]) - Date.now() / 1000) < 60);
+    assert.deepEqual(
+      { ...event, event_time: 0 },
+      {
+        event_name: "Lead",
+        event_time: 0,
+        event_id: eventId,
+        action_source: "website",
+        event_source_url: `${origin}/`,
+        user_data: {
+          client_ip_address: "127.0.0.1",
+          client_user_agent: "Test phone",
+          fbp: "fb.1.1700000000000.123456",
+          fbc: "fb.1.1700000000000.AbC-dEf",
+        },
+      },
+    );
+  });
+
+  it("uses the ad click of the address without cookies, and the test code", async () => {
+    await lead({ fbclid: "IwAR_AbC", test_code: "TEST123" });
+    const body = received[0]?.body ?? {};
+    const [event] = body["data"] as { user_data: { fbc: string } }[];
+    assert.match(event?.user_data.fbc ?? "", /^fb\.1\.\d{13}\.IwAR_AbC$/);
+    assert.equal(body["test_event_code"], "TEST123");
+  });
+
+  it("sends nothing without a token, for another pixel or with the pixel turned off", async () => {
+    rmSync(join(storage, "meta-token.json"));
+    assert.equal(await lead(), "off");
+    writeStorage("meta-token.json", { pixelId: "999999999999999", token });
+    assert.equal(await lead(), "off");
+    writeStorage("meta-token.json", { pixelId: pixel, token });
+    writeStorage("pixels.json", { meta: { id: pixel, active: false } });
+    assert.equal(await lead(), "off");
+    assert.equal(received.length, 0);
+  });
+
+  it("refuses other sites, other methods and invalid event IDs", async () => {
+    assert.equal(await lead({}, { origin: "https://evil.example" }), "refused");
+    assert.equal(await lead({ event_id: "<x>" }), "refused");
+    assert.equal((await fetch(`${origin}/medicao/lead/`)).status, 403);
+    assert.equal(received.length, 0);
+  });
+
+  it("explains why Meta refused", async () => {
+    answer = { error: { code: 190, message: `Malformed access token ${token}` } };
+    assert.equal(await lead(), "invalid_token");
+    answer = { error: { code: 100 } };
+    assert.equal(await lead(), "rejected");
+  });
+
+  it("limits a flood of leads from the same address", async () => {
+    for (let count = 0; count < 60; count++) assert.equal(await lead(), "sent");
+    assert.equal(await lead(), "limited");
+    assert.equal(received.length, 60);
+  });
+
+  it("lets the support save, keep and remove the token, without ever showing it", async () => {
+    rmSync(join(storage, "meta-token.json"));
+    const pedro = new Visitor();
+    await pedro.login(supportPassword);
+    const fields = { meta_id: pixel, meta_active: "1" };
+
+    await pedro.submit("change_pixels", { ...fields, meta_token: "short" });
+    assert.match(pedro.html, /token da Meta não parece certo/);
+    await pedro.submit("change_pixels", { meta_token: token });
+    assert.match(pedro.html, /preencha também o ID/);
+    assert.ok(!pedro.html.includes(token));
+    assert.equal(savedToken(), null);
+
+    await pedro.submit("change_pixels", { ...fields, meta_token: token });
+    assert.match(pedro.html, /Já há um token salvo/);
+    assert.ok(!pedro.html.includes(token));
+    assert.equal(await lead(), "sent");
+    assert.ok(!(await (await fetch(`${origin}/medicao/`)).text()).includes(token));
+
+    await pedro.submit("change_pixels", { ...fields, meta_token: "" });
+    assert.equal(await lead(), "sent");
+    await pedro.submit("change_pixels", { ...fields, remove_meta_token: "1" });
+    assert.equal(savedToken(), null);
+  });
+
+  it("drops the token when the pixel ID changes", async () => {
+    const pedro = new Visitor();
+    await pedro.login(supportPassword);
+    await pedro.submit("change_pixels", { meta_id: "999999999999999", meta_active: "1" });
+    assert.equal(savedToken(), null);
+  });
+
+  it("hides the token from the client and ignores what she sends", async () => {
+    const before = readFileSync(config, "utf8");
+    writeFileSync(config, before.replace(/PIXELS_PANEL = \w+;/, "PIXELS_PANEL = true;"));
+    const owner = new Visitor();
+    await owner.login(firstPassword);
+    assert.match(owner.html, /id="pixels"/);
+    assert.doesNotMatch(owner.html, /meta_token/);
+    await owner.submit("change_pixels", {
+      meta_id: pixel,
+      meta_active: "1",
+      meta_token: "Z".repeat(80),
+      remove_meta_token: "1",
+    });
+    writeFileSync(config, before);
+    assert.deepEqual(savedToken(), { pixelId: pixel, token });
   });
 });
 

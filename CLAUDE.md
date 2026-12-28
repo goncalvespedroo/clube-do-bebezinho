@@ -34,11 +34,13 @@ public/
   entrar/index.php      # redirecionamento
   admin/index.php       # login, troca de link, pixels, troca de senha
   medicao/index.php     # pixels ligados, em JSON
+  medicao/lead/         # Lead pelo servidor (API de Conversões)
   _lib/                 # funções PHP compartilhadas, acesso web bloqueado
 storage/                # FORA da pasta pública e do Git
   link.json
   auth.json
   pixels.json           # criado ao salvar o primeiro pixel
+  meta-token.json       # token da API de Conversões, se houver
 storage.example/        # modelos sem dados reais
 ```
 
@@ -95,6 +97,8 @@ Ordem dos blocos:
 - O botão é um link real (`<a href="/entrar/">`). Se o pixel, `/medicao/` ou o JavaScript falhar, ele continua funcionando.
 - `/?teste-pixels=1` mostra o que carregou e o que foi disparado, e não sai da página.
 - Nunca redirecionar para o grupo sem clique.
+- Com token da Meta salvo, o `Lead` sai também pelo servidor (`/medicao/lead/`), com o mesmo `event_id` do navegador, só depois do aceite e sem atrasar a ida ao grupo.
+- O token é secreto: só o suporte cadastra, fica em `storage/meta-token.json` e nunca aparece na tela, em `/medicao/`, no log nem no Git.
 
 ## `/entrar/`
 

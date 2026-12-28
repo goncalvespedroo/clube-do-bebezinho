@@ -22,6 +22,13 @@ const SESSION_IDLE_SECONDS = 30 * 60;
  */
 const PIXELS_PANEL = false;
 
+/** Meta keeps each version for about two years: https://developers.facebook.com/docs/graph-api/changelog */
+const META_GRAPH_URL = 'https://graph.facebook.com/v27.0';
+
+/** Leads sent by the server for the same address. */
+const MAX_LEADS_PER_WINDOW = 60;
+const LEAD_WINDOW_SECONDS = 10 * 60;
+
 /** Sits next to the public folder, never inside it. */
 define('STORAGE_DIR', dirname(__DIR__, 2) . '/storage');
 
