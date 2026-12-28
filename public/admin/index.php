@@ -15,13 +15,14 @@ function postText(string $name): string
 }
 
 /** Redirecting after a successful POST keeps a page refresh from sending the form again. */
-function finish(?string $notice = null, string $query = ''): never
+function finish(?string $notice = null, string $card = 'group'): never
 {
     if ($notice !== null) {
-        $_SESSION['notice'] = $notice;
+        $_SESSION['notice'] = ['text' => $notice, 'card' => $card];
     }
 
-    header('Location: /admin/' . $query, true, 303);
+    // The fragment brings the browser back to the card that was saved.
+    header('Location: /admin/' . ($card === 'group' ? '' : '#' . $card), true, 303);
     exit;
 }
 
@@ -123,7 +124,50 @@ function handlePasswordChange(): string
     finish('Senha trocada! Use a nova senha da próxima vez.');
 }
 
+/** All or nothing: returns the error message when any ID is wrong. A successful save redirects. */
+function handlePixelsChange(): string
+{
+    $pixels = [];
+
+    foreach (PIXEL_PLATFORMS as $platform => $settings) {
+        $typed = trim(postText($platform . '_id'));
+
+        if ($typed === '') {
+            continue;
+        }
+
+        $id = validatePixelId($platform, $typed);
+
+        if ($id === null) {
+            return pixelIdError($platform, $settings['label'], $typed);
+        }
+
+        $pixels[$platform] = ['id' => $id, 'active' => postText($platform . '_active') === '1'];
+    }
+
+    savePixels($pixels);
+    finish(
+        activePixels() === []
+            ? 'Salvo! Nenhum pixel está ativo na página agora.'
+            : 'Pixels salvos! Eles já valem na página.',
+        'pixels'
+    );
+}
+
+function pixelIdError(string $platform, string $label, string $typed): string
+{
+    $reason = match (true) {
+        str_contains($typed, '<') => 'Cole só o ID, não o código inteiro.',
+        $platform === 'google' && stripos($typed, 'AW-') === 0
+            => 'O código AW- é do Google Ads. Aqui vai o do Google Analytics, que começa com G-.',
+        default => 'Confira se copiou o ID inteiro.',
+    };
+
+    return 'O ID de ' . $label . ' não parece certo, então nada foi alterado. ' . $reason;
+}
+
 $error = null;
+$errorCard = 'group';
 $urlToConfirm = null;
 
 try {
@@ -146,6 +190,9 @@ try {
         } elseif ($action === 'change_link' && (!mustChangePassword() || isSupport())) {
             $error = handleLinkChange();
             $urlToConfirm = $error === null ? validateInviteUrl(postText('url')) : null;
+        } elseif ($action === 'change_pixels' && canManagePixels() && (!mustChangePassword() || isSupport())) {
+            $errorCard = 'pixels';
+            $error = handlePixelsChange();
         }
     }
 
@@ -161,7 +208,15 @@ try {
     } elseif ($urlToConfirm !== null) {
         renderConfirmLinkScreen($urlToConfirm);
     } else {
-        renderLinkScreen($error, $notice, $error === null ? '' : postText('url'));
+        $alerts = [
+            $errorCard => alertBox($error, 'error'),
+        ];
+
+        if (is_array($notice)) {
+            $alerts[$notice['card']] = ($alerts[$notice['card']] ?? '') . alertBox($notice['text'], 'success');
+        }
+
+        renderHomeScreen($alerts, $error === null ? '' : postText('url'), $errorCard === 'pixels');
     }
 } catch (RuntimeException | JsonException $exception) {
     error_log($exception->getMessage());

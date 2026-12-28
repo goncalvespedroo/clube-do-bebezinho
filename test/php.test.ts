@@ -95,7 +95,9 @@ before(async () => {
 
   const port = await freePort();
   origin = `http://127.0.0.1:${port}`;
-  server = spawn(php, ["-S", `127.0.0.1:${port}`, "-t", join(root, "public_html")], {
+  // The tests change PHP files while the server runs, so nothing may be cached.
+  const options = ["-d", "opcache.enable=0", "-S", `127.0.0.1:${port}`];
+  server = spawn(php, [...options, "-t", join(root, "public_html")], {
     stdio: "ignore",
   });
 
@@ -171,7 +173,7 @@ describe("/admin/", () => {
     const owner = new Visitor();
     const response = await owner.login(firstPassword);
     assert.equal(response.status, 303);
-    assert.match(owner.html, /Link do grupo/);
+    assert.match(owner.html, /Grupo do WhatsApp/);
 
     const next = "https://chat.whatsapp.com/NewGroup987654";
     await owner.submit("change_link", { url: `  ${next}\n` });
@@ -331,14 +333,14 @@ describe("/admin/", () => {
       new_password: newPassword,
       confirmation: newPassword,
     });
-    assert.match(phone.html, /Link do grupo/);
+    assert.match(phone.html, /Grupo do WhatsApp/);
 
     await computer.open();
     assert.match(computer.html, /Painel do grupo/);
     await computer.login(firstPassword);
     assert.match(computer.html, /Senha incorreta/);
     await computer.login(newPassword);
-    assert.match(computer.html, /Link do grupo/);
+    assert.match(computer.html, /Grupo do WhatsApp/);
   });
 
   it("blocks login after repeated mistakes, even with the right password", async () => {
@@ -390,7 +392,7 @@ describe("/admin/", () => {
 
     await owner.submit("logout", {});
     await owner.login(firstPassword);
-    assert.match(owner.html, /Link do grupo/);
+    assert.match(owner.html, /Grupo do WhatsApp/);
   });
 
   it("sends a hardened session cookie and leaves after logout", async () => {
@@ -406,6 +408,111 @@ describe("/admin/", () => {
   });
 });
 
+describe("pixels", () => {
+  const all = { meta: "123456789012345", tiktok: "C4ABCDEFGHIJ12345678", google: "G-ABC1234567" };
+  const publicPixels = async (): Promise<unknown> => (await fetch(`${origin}/medicao/`)).json();
+  const config = join(root, "public_html", "_lib", "config.php");
+  const setClientPanel = (isOn: boolean) => {
+    const text = readFileSync(config, "utf8");
+    writeFileSync(config, text.replace(/PIXELS_PANEL = \w+;/, `PIXELS_PANEL = ${String(isOn)};`));
+  };
+  const save = async (fields: Record<string, string>, csrf?: string, password = firstPassword) => {
+    const owner = new Visitor();
+    await owner.login(password);
+    await owner.submit("change_pixels", fields, csrf);
+    return owner;
+  };
+
+  beforeEach(() => {
+    setClientPanel(true);
+  });
+  after(() => {
+    disableSupport();
+  });
+
+  it("hides the card from the client who did not hire it, and refuses her POST", async () => {
+    setClientPanel(false);
+    writeStorage("pixels.json", { meta: { id: all.meta, active: true } });
+    const owner = await save({ meta_id: "999999999999999", meta_active: "1" });
+    assert.match(owner.html, /Grupo do WhatsApp/);
+    assert.doesNotMatch(owner.html, /id="pixels"/);
+    assert.deepEqual(await publicPixels(), { meta: all.meta });
+  });
+
+  it("always lets the support change the pixels", async () => {
+    setClientPanel(false);
+    enableSupport();
+    const pedro = await save({ meta_id: all.meta, meta_active: "1" }, undefined, supportPassword);
+    disableSupport();
+    assert.match(pedro.html, /Pixels salvos!/);
+    assert.deepEqual(await publicPixels(), { meta: all.meta });
+  });
+
+  it("publishes nothing until a pixel is saved, or when the file is corrupted", async () => {
+    const response = await fetch(`${origin}/medicao/`);
+    assert.equal(response.headers.get("cache-control"), "no-store");
+    assert.equal(await response.text(), "{}");
+    writeFileSync(join(storage, "pixels.json"), "{broken");
+    assert.deepEqual(await publicPixels(), {});
+    writeStorage("pixels.json", { meta: { id: "<script>", active: true }, tiktok: "x" });
+    assert.deepEqual(await publicPixels(), {});
+  });
+
+  it("saves the IDs and applies them right away", async () => {
+    const owner = await save({
+      meta_id: ` ${all.meta} `,
+      meta_active: "1",
+      tiktok_id: all.tiktok.toLowerCase(),
+      tiktok_active: "1",
+      google_id: all.google,
+      google_active: "1",
+    });
+    assert.match(owner.html, /Pixels salvos!/);
+    assert.match(owner.html, /Testar pixels/);
+    assert.deepEqual(await publicPixels(), all);
+  });
+
+  it("keeps the ID of a pixel turned off, without publishing it", async () => {
+    const owner = await save({ meta_id: all.meta });
+    assert.match(owner.html, /Nenhum pixel está ativo/);
+    assert.ok(owner.html.includes(`value="${all.meta}"`));
+    assert.deepEqual(await publicPixels(), {});
+  });
+
+  it("removes a pixel when its ID is erased", async () => {
+    await save({ meta_id: all.meta, meta_active: "1" });
+    await save({ meta_id: "", meta_active: "1" });
+    assert.deepEqual(await publicPixels(), {});
+  });
+
+  it("refuses a wrong ID and changes nothing", async () => {
+    await save({ meta_id: all.meta, meta_active: "1" });
+    for (const [fields, message] of [
+      [{ meta_id: "<script>alert(1)</script>" }, /Cole só o ID/],
+      [{ meta_id: "abc" }, /Confira se copiou/],
+      [{ meta_id: "999999999999999", google_id: "AW-123456789" }, /Google Ads/],
+      [{ tiktok_id: "C4ABC');alert(1)//" }, /Confira se copiou/],
+    ] as [Record<string, string>, RegExp][]) {
+      const owner = await save(fields);
+      assert.match(owner.html, message);
+      assert.doesNotMatch(owner.html, /<script>/);
+      assert.deepEqual(await publicPixels(), { meta: all.meta });
+    }
+  });
+
+  it("changes nothing without a session, a valid CSRF token or the first password change", async () => {
+    const fields = { meta_id: all.meta, meta_active: "1" };
+    const stranger = new Visitor();
+    await stranger.open();
+    assert.match(stranger.html, /Painel do grupo/);
+    await stranger.submit("change_pixels", fields);
+    await save(fields, "wrong");
+    writeStorage("auth.json", { passwordHash, mustChange: true });
+    await save(fields);
+    assert.deepEqual(await publicPixels(), {});
+  });
+});
+
 describe("acesso de suporte", () => {
   before(() => {
     enableSupport();
@@ -418,7 +525,7 @@ describe("acesso de suporte", () => {
     const pedro = new Visitor();
     const response = await pedro.login(supportPassword);
     assert.equal(response.status, 303);
-    assert.match(pedro.html, /Link do grupo/);
+    assert.match(pedro.html, /Grupo do WhatsApp/);
     assert.match(pedro.html, /Acesso de suporte/);
   });
 
@@ -437,7 +544,7 @@ describe("acesso de suporte", () => {
 
     const pedro = new Visitor();
     await pedro.login(supportPassword);
-    assert.match(pedro.html, /Link do grupo/);
+    assert.match(pedro.html, /Grupo do WhatsApp/);
   });
 
   it("changes the group link", async () => {
@@ -453,7 +560,7 @@ describe("acesso de suporte", () => {
     writeStorage("auth.json", { passwordHash, mustChange: true });
     const pedro = new Visitor();
     await pedro.login(supportPassword);
-    assert.match(pedro.html, /Link do grupo/);
+    assert.match(pedro.html, /Grupo do WhatsApp/);
     assert.doesNotMatch(pedro.html, /primeiro acesso/);
   });
 

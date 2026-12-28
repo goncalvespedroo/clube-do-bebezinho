@@ -26,9 +26,17 @@ npm test                             # os testes do painel usam o PHP; PHP_BIN a
 
 ## Antes de publicar
 
-1. Em `src/config/site.ts`: domínio em `url`, ID em `metaPixelId` e número real em `memberCount`, se for usar.
+1. Em `src/config/site.ts`: domínio em `url` e número real em `memberCount`, se for usar.
 2. Convite inteligente funciona sem configurar nada: o painel mostra o domínio e pede confirmação antes de salvar. Para dispensar a confirmação, incluir o domínio em `TRUSTED_INVITE_HOSTS`, em `public/_lib/config.php`.
 3. Enviar o conteúdo de `dist/`, com os arquivos ocultos `.htaccess`, para `public_html/`. Enviar `storage/` só na primeira vez, ao lado de `public_html/`.
+
+## Pixels
+
+Em `/admin/`, no card **Pixels**, cole o ID da Meta, do TikTok ou do Google Analytics e salve. Vale na hora, sem build. A página mede a visita e o toque no botão (`Lead`; no Google, `generate_lead`). **Testar pixels** abre a página mostrando o que carregou e o que foi enviado; o teste envia eventos de verdade.
+
+Trocar pixel pelo painel é um extra: com `PIXELS_PANEL = false`, em `public/_lib/config.php`, só o acesso de suporte vê esse card. Para liberar para a cliente, mude para `true`, rode o build e publique. Os pixels já salvos funcionam nos dois casos.
+
+Com algum pixel ligado, a página mostra o aviso de cookies e só mede quem aceita. Os IDs ficam em `storage/pixels.json`.
 
 ## Senha esquecida
 

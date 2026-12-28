@@ -7,8 +7,8 @@ Cada cliente recebe uma cópia deste template, personalizada sob demanda. Site, 
 ## Stack
 
 - **Astro + Tailwind CSS**: geram HTML estático.
-- **PHP puro**: só em `/entrar` e `/admin`. Sem framework e sem Composer.
-- **Arquivos JSON** na hospedagem do cliente guardam o link e a senha. Sem banco de dados e sem serviço externo.
+- **PHP puro**: só em `/entrar`, `/admin` e `/medicao`. Sem framework e sem Composer.
+- **Arquivos JSON** na hospedagem do cliente guardam o link, a senha e os pixels. Sem banco de dados e sem serviço externo.
 - **Hospedagem**: compartilhada com PHP (referência: Hostinger, painel hPanel).
 
 Não adicionar React, Vue, biblioteca de animação, banco de dados ou outra dependência sem o Pedro aprovar.
@@ -24,19 +24,21 @@ Não adicionar React, Vue, biblioteca de animação, banco de dados ou outra dep
 
 ```text
 src/
-  config/site.ts        # textos, marketplaces, pixel, membros, SEO
+  config/site.ts        # textos, marketplaces, membros, SEO
   components/           # Hero, JoinButton, MarketplaceMarquee, MemberCount
-  layouts/Base.astro    # head, metadados, pixel
+  layouts/Base.astro    # head, metadados, pixels
   pages/index.astro
   styles/global.css     # Tailwind e tokens de cor
 public/
   images/               # logo, og-image, marketplaces
   entrar/index.php      # redirecionamento
-  admin/index.php       # login, troca de link, troca de senha
+  admin/index.php       # login, troca de link, pixels, troca de senha
+  medicao/index.php     # pixels ligados, em JSON
   _lib/                 # funções PHP compartilhadas, acesso web bloqueado
 storage/                # FORA da pasta pública e do Git
   link.json
   auth.json
+  pixels.json           # criado ao salvar o primeiro pixel
 storage.example/        # modelos sem dados reais
 ```
 
@@ -45,7 +47,7 @@ Na hospedagem, o conteúdo de `dist/` vai para `public_html/`, e `storage/` fica
 ## Regras de código
 
 - Código, nomes de arquivos e variáveis em inglês. Exceção: rotas públicas (`/entrar`). Textos da interface em português do Brasil.
-- Conteúdo que varia por cliente fica em `src/config/site.ts`. Nunca chumbar texto, ID de pixel ou dados do cliente dentro de componente.
+- Conteúdo que varia por cliente fica em `src/config/site.ts`. Nunca chumbar texto ou dados do cliente dentro de componente.
 - Cores ficam como tokens em `global.css`. A base é neutra; **o Pedro define as cores ao montar cada página**. Se ele não disse quais, perguntar.
 - Componentes pequenos, com uma responsabilidade cada. Não criar abstração para uso futuro.
 - O convite do grupo não vai em `site.ts`: ele existe só em `storage/link.json`.
@@ -83,13 +85,15 @@ Ordem dos blocos:
 - Desligado por padrão; ligado pela config.
 - Usar apenas número real, informado pelo cliente. Nunca inventar membros, depoimentos, vagas restantes ou contagem regressiva.
 
-## Pixel
+## Pixels
 
-- O ID do Meta Pixel vem de `site.ts`. Sem ID, nenhum script do pixel é carregado.
-- `PageView` ao carregar a página.
-- `Lead` no clique do botão, uma vez por clique.
+- Meta, TikTok e Google Analytics (`G-`). Os IDs vêm de `storage/pixels.json`, salvos no `/admin/`, e a página os lê em `/medicao/`. Nunca em `site.ts` nem em componente.
+- Aceitar só o ID, validado por plataforma em `_lib/pixels.php`. Nunca aceitar código ou script colado.
+- Nenhum script de pixel carrega sem ID ligado no painel **e** aceite no aviso de cookies. O link "Cookies" no rodapé permite mudar a escolha.
+- Visita ao carregar; `Lead` no clique do botão, uma vez por clique (`generate_lead` no Google).
 - Depois do evento, esperar cerca de 300 ms antes de navegar, para o envio não se perder.
-- O botão é um link real (`<a href="/entrar/">`). Se o pixel ou o JavaScript falhar, ele continua funcionando.
+- O botão é um link real (`<a href="/entrar/">`). Se o pixel, `/medicao/` ou o JavaScript falhar, ele continua funcionando.
+- `/?teste-pixels=1` mostra o que carregou e o que foi disparado, e não sai da página.
 - Nunca redirecionar para o grupo sem clique.
 
 ## `/entrar/`
@@ -107,10 +111,12 @@ Formato de `link.json`:
 
 ## `/admin/`
 
-Pensado para uma pessoa leiga, usando o celular. Três telas:
+Pensado para uma pessoa leiga, usando o celular. Três telas; a inicial tem um card por assunto:
 
 1. **Login**: uma senha só, sem usuário.
-2. **Link do grupo**: mostra o link atual, um campo para o novo e o botão Salvar. Confirma o sucesso com clareza e oferece "Testar link".
+2. **Painel**, com dois cards.
+   - **Grupo do WhatsApp**: mostra o link atual, um campo para o novo e o botão Salvar. Confirma o sucesso com clareza e oferece "Testar link".
+   - **Pixels**: um ID e um liga/desliga por plataforma, e "Testar pixels". A cliente só vê com `PIXELS_PANEL = true` em `_lib/config.php`; o suporte vê sempre. Conferir a permissão também ao salvar.
 3. **Trocar senha**: senha atual, nova senha e confirmação.
 
 Regras:
@@ -168,7 +174,7 @@ php -S localhost:8000 -t dist        # testa página, /entrar/ e /admin/
 
 - [ ] No celular, a página inteira cabe na tela sem rolar
 - [ ] O botão leva ao grupo certo no Android e no iPhone
-- [ ] `PageView` e `Lead` aparecem no Gerenciador de Eventos da Meta
+- [ ] Visita e `Lead` aparecem em cada plataforma com pixel ligado
 - [ ] A troca de link pelo `/admin/` vale na hora
 - [ ] Link inválido é recusado e o anterior continua valendo
 - [ ] Sem `link.json`, `/entrar/` mostra o aviso

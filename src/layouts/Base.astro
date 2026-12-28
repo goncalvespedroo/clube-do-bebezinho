@@ -1,9 +1,9 @@
 ---
 import "../styles/global.css";
-import MetaPixel from "../components/MetaPixel.astro";
+import PixelManager from "../components/PixelManager.astro";
 import { site } from "../config/site.ts";
 
-const { title, description, name, metaPixelId } = site;
+const { title, description, name } = site;
 const pageUrl = new URL("/", site.url).href;
 const imageUrl = new URL("/images/og-image.jpg", site.url).href;
 ---
@@ -35,9 +35,9 @@ const imageUrl = new URL("/images/og-image.jpg", site.url).href;
     <meta property="og:image" content={imageUrl} />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    {metaPixelId && <MetaPixel pixelId={metaPixelId} />}
   </head>
   <body>
     <slot />
+    <PixelManager />
   </body>
 </html>

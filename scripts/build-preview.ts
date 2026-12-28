@@ -2,7 +2,7 @@
  * Turns dist/ into preview/, a static demo for GitHub Pages. No PHP file is copied.
  * Usage: npm run build && node scripts/build-preview.ts https://user.github.io/repository
  */
-import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { site } from "../src/config/site.ts";
 
 const target = new URL(process.argv[2] ?? "");
@@ -13,13 +13,14 @@ const noindex = '<meta name="robots" content="noindex">';
 function addBase(text: string): string {
   return text
     .replaceAll(`${site.url}/`, `${target.origin}${base}/`)
-    .replace(/(["'(])\/(images|fonts|styles|entrar)\//g, `$1${base}/$2/`);
+    .replace(/(["'(])\/(images|fonts|styles|_astro|entrar)\//g, `$1${base}/$2/`);
 }
 
 rmSync("preview", { recursive: true, force: true });
 mkdirSync("preview/entrar", { recursive: true });
 
-for (const folder of ["images", "fonts", "styles"]) {
+for (const folder of ["images", "fonts", "styles", "_astro"]) {
+  if (!existsSync(`dist/${folder}`)) continue;
   cpSync(`dist/${folder}`, `preview/${folder}`, { recursive: true });
 }
 

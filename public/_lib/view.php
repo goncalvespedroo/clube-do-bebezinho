@@ -20,6 +20,12 @@ function sendPageHeaders(): void
     );
 }
 
+/** Changes with the file, so browsers never mix a new screen with an old stylesheet. */
+function assetUrl(string $path): string
+{
+    return $path . '?v=' . filemtime(dirname(__DIR__) . $path);
+}
+
 /** $body is trusted HTML: escape every dynamic value with e() before passing it. */
 function renderPage(string $title, string $body): void
 {
@@ -33,8 +39,8 @@ function renderPage(string $title, string $body): void
   <meta name="robots" content="noindex, nofollow">
   <title><?= e($title . ' | ' . GROUP_NAME) ?></title>
   <link rel="icon" type="image/png" href="/images/favicon.png">
-  <link rel="stylesheet" href="/styles/brand.css">
-  <link rel="stylesheet" href="/styles/panel.css">
+  <link rel="stylesheet" href="<?= e(assetUrl('/styles/brand.css')) ?>">
+  <link rel="stylesheet" href="<?= e(assetUrl('/styles/panel.css')) ?>">
   <script src="/admin/panel.js" defer></script>
 </head>
 <body>

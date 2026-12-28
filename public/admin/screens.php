@@ -48,7 +48,20 @@ function renderLoginScreen(?string $error): void
         . '<button class="button" type="submit">Entrar</button></form></section>');
 }
 
-function renderLinkScreen(?string $error, ?string $notice, string $typedUrl): void
+/** @param array<string, string> $alerts Card => trusted HTML of its messages. */
+function renderHomeScreen(array $alerts, string $typedUrl, bool $showTypedPixels): void
+{
+    $supportBadge = isSupport() ? '<p class="support-badge">Acesso de suporte</p>' : '';
+    $passwordLabel = isSupport() ? 'Redefinir senha da cliente' : 'Trocar senha';
+
+    renderPage('Painel', '<h1>Painel</h1>' . $supportBadge
+        . groupCard($alerts['group'] ?? '', $typedUrl)
+        . (canManagePixels() ? pixelsCard($alerts['pixels'] ?? '', $showTypedPixels) : '')
+        . '<nav><a class="text-link" href="/admin/?screen=password">' . e($passwordLabel) . '</a>'
+        . logoutForm() . '</nav>');
+}
+
+function groupCard(string $alerts, string $typedUrl): string
 {
     $current = currentInviteUrl();
     $currentHtml = $current === null
@@ -56,21 +69,50 @@ function renderLinkScreen(?string $error, ?string $notice, string $typedUrl): vo
         : '<p class="current">' . e($current) . '</p>'
             . '<a class="button secondary" href="/entrar/" target="_blank" rel="noopener">Testar link</a>';
 
-    $supportBadge = isSupport() ? '<p class="support-badge">Acesso de suporte</p>' : '';
-    $passwordLabel = isSupport() ? 'Redefinir senha da cliente' : 'Trocar senha';
-
-    renderPage('Link do grupo', '<section class="card"><h1>Link do grupo</h1>' . $supportBadge
-        . alertBox($error, 'error') . alertBox($notice, 'success')
-        . '<h2>Link atual</h2>' . $currentHtml
+    return '<section class="card" id="group"><h2 class="card-title">Grupo do WhatsApp</h2>' . $alerts
+        . '<h3>Link atual</h3>' . $currentHtml
         . '<form method="post" action="/admin/">' . hiddenFields('change_link')
         . '<label for="url">Novo link</label>'
         . '<p class="hint" id="url_hint">Cole o convite do WhatsApp ou o link do seu convite inteligente.</p>'
         . '<input type="text" inputmode="url" id="url" name="url" value="' . e($typedUrl) . '"'
         . ' placeholder="https://chat.whatsapp.com/..." autocomplete="off" autocapitalize="none"'
         . ' spellcheck="false" aria-describedby="url_hint" required>'
-        . '<button class="button" type="submit">Salvar</button></form></section>'
-        . '<nav><a class="text-link" href="/admin/?screen=password">' . e($passwordLabel) . '</a>'
-        . logoutForm() . '</nav>');
+        . '<button class="button" type="submit">Salvar link</button></form></section>';
+}
+
+/** After a refused save, shows what was typed instead of what is saved. */
+function pixelField(string $platform, array $settings, ?array $saved, bool $showTyped): string
+{
+    $id = $showTyped ? postText($platform . '_id') : ($saved['id'] ?? '');
+    $isActive = $showTyped ? postText($platform . '_active') === '1' : ($saved['active'] ?? true);
+
+    return '<fieldset class="pixel"><legend>' . e($settings['label']) . '</legend>'
+        . '<p class="hint" id="' . $platform . '_hint">' . e($settings['hint']) . '</p>'
+        . '<input type="text" name="' . $platform . '_id" value="' . e($id) . '"'
+        . ' placeholder="' . e($settings['placeholder']) . '" aria-label="ID de ' . e($settings['label']) . '"'
+        . ' aria-describedby="' . $platform . '_hint" autocomplete="off" autocapitalize="none" spellcheck="false">'
+        . '<label class="switch"><input type="checkbox" role="switch" name="' . $platform . '_active" value="1"'
+        . ($isActive ? ' checked' : '') . '><span>Ligado</span></label></fieldset>';
+}
+
+function pixelsCard(string $alerts, bool $showTyped): string
+{
+    $saved = savedPixels();
+    $fields = '';
+
+    foreach (PIXEL_PLATFORMS as $platform => $settings) {
+        $fields .= pixelField($platform, $settings, $saved[$platform] ?? null, $showTyped);
+    }
+
+    $test = activePixels() === [] ? ''
+        : '<a class="button secondary" href="/?teste-pixels=1" target="_blank" rel="noopener">Testar pixels</a>'
+            . '<p class="hint">O teste mostra o que cada pixel enviou e conta como uma visita de verdade.</p>';
+
+    return '<section class="card" id="pixels"><h2 class="card-title">Pixels</h2>' . $alerts
+        . '<p>Cole o ID de cada plataforma em que você anuncia. A página mede as visitas e os toques no botão do grupo.</p>'
+        . '<form method="post" action="/admin/#pixels">' . hiddenFields('change_pixels') . $fields
+        . '<p class="hint">Para remover um pixel, apague o ID e salve.</p>'
+        . '<button class="button" type="submit">Salvar pixels</button></form>' . $test . '</section>';
 }
 
 function renderConfirmLinkScreen(string $url): void

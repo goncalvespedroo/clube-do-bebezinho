@@ -95,6 +95,12 @@ function isSupport(): bool
     return $hash !== null && is_string($key) && hash_equals(sessionKey($hash), $key);
 }
 
+/** Checked when showing the pixels card and again when saving it. */
+function canManagePixels(): bool
+{
+    return isSupport() || (PIXELS_PANEL && isLoggedIn());
+}
+
 function openSession(string $passwordHash): void
 {
     session_regenerate_id(true);

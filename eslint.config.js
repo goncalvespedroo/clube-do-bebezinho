@@ -12,13 +12,4 @@ export default defineConfig(
     files: ["public/admin/panel.js"],
     languageOptions: { globals: { document: "readonly" } },
   },
-  {
-    // Vendor snippet, kept as published by Meta.
-    files: ["**/MetaPixel.astro", "**/MetaPixel.astro/**"],
-    rules: {
-      "@typescript-eslint/no-unused-expressions": "off",
-      "prefer-rest-params": "off",
-      "prefer-spread": "off",
-    },
-  },
 );

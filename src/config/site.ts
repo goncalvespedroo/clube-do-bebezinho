@@ -26,8 +26,6 @@ export interface SiteConfig {
   marketplaces: Marketplace[];
   benefits: Benefit[];
   note: string;
-  /** Meta Pixel ID, digits only. null loads no pixel script. */
-  metaPixelId: string | null;
 }
 
 export const site: SiteConfig = {
@@ -66,5 +64,4 @@ export const site: SiteConfig = {
     },
   ],
   note: "Grupo 100% gratuito • Apenas administradores enviam mensagens • Saia quando quiser",
-  metaPixelId: "840030328794637",
 };

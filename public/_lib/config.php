@@ -16,6 +16,12 @@ const MAX_PASSWORD_ATTEMPTS = 5;
 const BLOCK_SECONDS = 15 * 60;
 const SESSION_IDLE_SECONDS = 30 * 60;
 
+/**
+ * Paid extra. true lets the client change the pixels in the panel. The support access always
+ * can, and the pixels already saved keep working either way.
+ */
+const PIXELS_PANEL = false;
+
 /** Sits next to the public folder, never inside it. */
 define('STORAGE_DIR', dirname(__DIR__, 2) . '/storage');
 

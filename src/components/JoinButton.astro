@@ -18,13 +18,14 @@ import { site } from "../config/site.ts";
 </a>
 
 <script>
+  import { leadTracker } from "../scripts/leadTracker.ts";
   import { createLeadHandler } from "../scripts/trackLead.ts";
 
   const button = document.querySelector<HTMLAnchorElement>("[data-join-button]");
   const lead = createLeadHandler();
 
   button?.addEventListener("click", (event) => {
-    const { fbq } = window;
+    const { track, staysOnPage } = leadTracker();
 
     lead.handleClick(
       {
@@ -34,9 +35,10 @@ import { site } from "../config/site.ts";
         },
       },
       {
-        track: fbq && (() => fbq("track", "Lead")),
+        track,
         navigate: () => {
-          window.location.assign(button.href);
+          if (staysOnPage) lead.reset();
+          else window.location.assign(button.href);
         },
       },
     );

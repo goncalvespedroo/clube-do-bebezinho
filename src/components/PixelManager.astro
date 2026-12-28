@@ -1,0 +1,137 @@
+---
+const buttonClass =
+  "border-accent min-h-12 flex-1 cursor-pointer rounded-full border-2 px-4 font-bold text-ink";
+---
+
+{/* Both start hidden: they only show up when the panel has an active pixel. */}
+<section
+  data-cookie-notice
+  hidden
+  aria-label="Aviso de cookies"
+  class="bg-surface border-line fixed inset-x-3 bottom-3 z-10 mx-auto max-w-[520px] rounded-[20px] border p-4 shadow-[0_8px_30px_rgba(71,25,5,0.22)]"
+>
+  <p class="text-muted font-normal">
+    Podemos usar cookies para medir nossos anúncios no <span data-cookie-vendors></span>? Você entra
+    no grupo do mesmo jeito.
+  </p>
+  <div class="mt-3 flex gap-3">
+    <button type="button" data-cookie-choice="refused" class={buttonClass}>
+      Recusar
+    </button>
+    <button type="button" data-cookie-choice="accepted" class={buttonClass}>
+      Aceitar
+    </button>
+  </div>
+</section>
+
+<section
+  data-pixel-test
+  hidden
+  aria-live="polite"
+  aria-label="Teste dos pixels"
+  class="bg-ink fixed inset-x-3 top-3 z-20 mx-auto max-w-[520px] rounded-[20px] p-4 text-white"
+>
+  <p class="font-bold">Teste dos pixels</p>
+  <ul data-pixel-test-list class="my-2"></ul>
+  <p data-pixel-test-hint class="font-normal"></p>
+</section>
+
+<script>
+  import {
+    clearTrackingCookies,
+    readConsent,
+    saveConsent,
+    type Consent,
+  } from "../scripts/consent.ts";
+  import { setLeadTracker } from "../scripts/leadTracker.ts";
+  import {
+    activePlatforms,
+    fetchPixelIds,
+    startPixels,
+    type PixelIds,
+    type PixelListener,
+    type Platform,
+  } from "../scripts/pixels.ts";
+
+  const names: Record<Platform, string> = { meta: "Facebook", tiktok: "TikTok", google: "Google" };
+  const find = (selector: string) => document.querySelector<HTMLElement>(selector);
+
+  /** Opened by the panel. Shows each step and keeps the button from leaving the page. */
+  function startTest(ids: PixelIds) {
+    const list = find("[data-pixel-test-list]");
+    const hint = find("[data-pixel-test-hint]");
+    const box = find("[data-pixel-test]");
+    if (!list || !hint || !box) return;
+
+    const rows = new Map(
+      activePlatforms(ids).map((platform) => {
+        const row = document.createElement("li");
+        list.append(row);
+        return [platform, { row, script: "carregando…", events: [] as string[] }];
+      }),
+    );
+    const notify: PixelListener = (platform, event) => {
+      const state = rows.get(platform);
+      if (!state) return;
+      if (event === "loaded") state.script = "carregou ✓";
+      else if (event === "blocked") state.script = "bloqueado ✗";
+      else state.events.push(event === "visit" ? "visita" : "Lead");
+      state.row.textContent = `${names[platform]}: ${state.script} · ${
+        state.script.startsWith("bloqueado")
+          ? "nada foi enviado. Desligue o bloqueador de anúncios."
+          : state.events.join(", ")
+      }`;
+    };
+
+    hint.textContent =
+      rows.size === 0
+        ? "Nenhum pixel ligado no painel."
+        : "Toque no botão do grupo para testar o Lead. Depois confira na plataforma se os eventos chegaram.";
+    box.hidden = false;
+    setLeadTracker(rows.size === 0 ? undefined : startPixels(ids, notify), { staysOnPage: true });
+  }
+
+  function startVisit(ids: PixelIds) {
+    const notice = find("[data-cookie-notice]");
+    const vendors = find("[data-cookie-vendors]");
+    const reopen = find("[data-cookie-settings]");
+    const platforms = activePlatforms(ids);
+    if (!notice || !vendors || !reopen || platforms.length === 0) return;
+
+    let isRunning = false;
+    const apply = (consent: Consent) => {
+      if (consent === "accepted" && !isRunning) {
+        isRunning = true;
+        setLeadTracker(startPixels(ids));
+      } else if (consent === "refused" && isRunning) {
+        // A running pixel cannot be unloaded, so the page starts over without it.
+        clearTrackingCookies();
+        location.reload();
+      }
+    };
+
+    vendors.textContent = new Intl.ListFormat("pt-BR", { type: "conjunction" }).format(
+      platforms.map((platform) => names[platform]),
+    );
+    reopen.hidden = false;
+    reopen.addEventListener("click", () => {
+      notice.hidden = false;
+      notice.querySelector("button")?.focus();
+    });
+    for (const button of notice.querySelectorAll<HTMLElement>("[data-cookie-choice]")) {
+      button.addEventListener("click", () => {
+        const consent = button.dataset["cookieChoice"] === "accepted" ? "accepted" : "refused";
+        saveConsent(consent);
+        notice.hidden = true;
+        apply(consent);
+      });
+    }
+
+    const saved = readConsent();
+    if (saved) apply(saved);
+    else notice.hidden = false;
+  }
+
+  const isTest = new URLSearchParams(location.search).has("teste-pixels");
+  void fetchPixelIds().then(isTest ? startTest : startVisit);
+</script>
