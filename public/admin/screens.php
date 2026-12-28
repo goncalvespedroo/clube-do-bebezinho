@@ -80,32 +80,55 @@ function groupCard(string $alerts, string $typedUrl): string
         . '<button class="button" type="submit">Salvar link</button></form></section>';
 }
 
-/** After a refused save, shows what was typed instead of what is saved. */
+/** Text of the saved situation, which is what is valid on the page now. */
+function pixelStatus(?array $saved): string
+{
+    return match ($saved['active'] ?? null) {
+        true => 'Rodando na página',
+        false => 'Pausado, não está medindo',
+        null => 'Sem ID',
+    };
+}
+
+/**
+ * The switch shows the choice and the status shows what is saved. After a refused save, the
+ * fields keep what was typed. data-saved lets panel.js tell what is still not saved.
+ */
 function pixelField(string $platform, array $settings, ?array $saved, bool $showTyped): string
 {
-    $id = $showTyped ? postText($platform . '_id') : ($saved['id'] ?? '');
-    $isActive = $showTyped ? postText($platform . '_active') === '1' : ($saved['active'] ?? true);
+    $savedId = $saved['id'] ?? '';
+    $isRunning = $saved['active'] ?? false;
+    $id = $showTyped ? postText($platform . '_id') : $savedId;
+    $isOn = $showTyped ? postText($platform . '_active') === '1' : $isRunning;
 
-    return '<fieldset class="pixel"><legend>' . e($settings['label']) . '</legend>'
-        . '<p class="hint" id="' . $platform . '_hint">' . e($settings['hint']) . '</p>'
-        . '<input type="text" name="' . $platform . '_id" value="' . e($id) . '"'
-        . ' placeholder="' . e($settings['placeholder']) . '" aria-label="ID de ' . e($settings['label']) . '"'
-        . ' aria-describedby="' . $platform . '_hint" autocomplete="off" autocapitalize="none" spellcheck="false">'
+    // Without JavaScript the text of the switch never changes, so it names the action, not the state.
+    return '<div class="pixel" role="group" aria-labelledby="' . $platform . '_name">'
+        . '<div class="pixel-header"><h3 id="' . $platform . '_name">' . e($settings['label']) . '</h3>'
         . '<label class="switch"><input type="checkbox" role="switch" name="' . $platform . '_active" value="1"'
-        . ($isActive ? ' checked' : '') . '><span>Ligado</span></label></fieldset>';
+        . ' data-saved="' . ($isRunning ? '1' : '') . '" aria-labelledby="' . $platform . '_name ' . $platform . '_switch"'
+        . ' aria-describedby="' . $platform . '_status"' . ($isOn ? ' checked' : '') . '>'
+        . '<span id="' . $platform . '_switch" data-switch-text>Ligar</span></label></div>'
+        . '<p id="' . $platform . '_status" class="pixel-status' . ($isRunning ? ' running' : '') . '">'
+        . pixelStatus($saved) . '</p>'
+        . '<p class="hint" id="' . $platform . '_hint">' . e($settings['hint']) . '</p>'
+        . '<input type="text" name="' . $platform . '_id" value="' . e($id) . '" data-saved="' . e($savedId) . '"'
+        . ' placeholder="Cole o ID aqui" aria-label="' . e($settings['idOf']) . '"'
+        . ' aria-describedby="' . $platform . '_hint" autocomplete="off" autocapitalize="none" spellcheck="false">'
+        . '</div>';
 }
 
 /** Only for the support. Never receives the token, just whether there is one. */
-function metaTokenField(bool $hasToken): string
+function metaTokenField(bool $hasToken, bool $removesToken): string
 {
-    return '<fieldset class="pixel"><legend>Token da API de Conversões (Meta)</legend>'
+    return '<div class="pixel" role="group" aria-labelledby="meta_token_name">'
+        . '<h3 id="meta_token_name">Token da API de Conversões (Meta)</h3>'
         . '<p class="hint" id="meta_token_hint">Opcional. Envia o Lead também pelo servidor, para contar quem usa bloqueador. '
         . ($hasToken ? 'Já há um token salvo; deixe em branco para mantê-lo.' : 'Nenhum token salvo.') . '</p>'
-        . '<input type="password" name="meta_token" placeholder="' . ($hasToken ? 'Token salvo' : 'Cole o token')
+        . '<input type="password" name="meta_token" data-saved="" placeholder="' . ($hasToken ? 'Token salvo' : 'Cole o token')
         . '" aria-label="Token da API de Conversões" aria-describedby="meta_token_hint" autocomplete="new-password">'
-        . ($hasToken ? '<label class="switch"><input type="checkbox" name="remove_meta_token" value="1">'
-            . '<span>Remover o token ao salvar</span></label>' : '')
-        . '</fieldset>';
+        . ($hasToken ? '<label class="switch"><input type="checkbox" name="remove_meta_token" value="1" data-saved=""'
+            . ($removesToken ? ' checked' : '') . '><span>Remover o token ao salvar</span></label>' : '')
+        . '</div>';
 }
 
 /** The test code makes the server event show up in the test tab of Meta. */
@@ -130,14 +153,15 @@ function pixelsCard(string $alerts, bool $showTyped): string
     }
 
     $hasToken = canManageMetaToken() && metaToken($saved['meta']['id'] ?? null) !== null;
-    $fields .= canManageMetaToken() ? metaTokenField($hasToken) : '';
+    $fields .= canManageMetaToken() ? metaTokenField($hasToken, $showTyped && postText('remove_meta_token') === '1') : '';
     $test = activePixels() === [] ? '' : pixelTest($hasToken);
 
     return '<section class="card" id="pixels"><h2 class="card-title">Pixels</h2>' . $alerts
         . '<p>Cole o ID de cada plataforma em que você anuncia. A página mede as visitas e os toques no botão do grupo.</p>'
-        . '<form method="post" action="/admin/#pixels">' . hiddenFields('change_pixels') . $fields
-        . '<p class="hint">Para remover um pixel, apague o ID e salve.</p>'
-        . '<button class="button" type="submit">Salvar pixels</button></form>' . $test . '</section>';
+        . '<form method="post" action="/admin/#pixels" autocomplete="off" data-pixels-form>' . hiddenFields('change_pixels') . $fields
+        . '<p class="hint">Para remover um pixel, apague o ID, deixe pausado e salve.</p>'
+        . '<div><p class="unsaved" role="status" data-unsaved-notice></p>'
+        . '<button class="button" type="submit">Salvar pixels</button></div></form>' . $test . '</section>';
 }
 
 function renderConfirmLinkScreen(string $url): void

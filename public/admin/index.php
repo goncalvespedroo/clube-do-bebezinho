@@ -131,6 +131,11 @@ function handlePixelsChange(): string
 
     foreach (availablePlatforms() as $platform => $settings) {
         $typed = trim(postText($platform . '_id'));
+        $isOn = postText($platform . '_active') === '1';
+
+        if ($typed === '' && $isOn) {
+            return 'Cole o ' . $settings['idOf'] . ' para ligar o pixel, ou deixe pausado.';
+        }
 
         if ($typed === '') {
             continue;
@@ -142,7 +147,7 @@ function handlePixelsChange(): string
             return pixelIdError($platform, $settings['label'], $typed);
         }
 
-        $pixels[$platform] = ['id' => $id, 'active' => postText($platform . '_active') === '1'];
+        $pixels[$platform] = ['id' => $id, 'active' => $isOn];
     }
 
     $metaId = $pixels['meta']['id'] ?? null;
@@ -163,6 +168,7 @@ function handlePixelsChange(): string
 
     $removesToken = canManageMetaToken() && postText('remove_meta_token') === '1';
 
+    $before = savedPixels();
     savePixels($pixels);
 
     if ($newToken !== null) {
@@ -173,12 +179,24 @@ function handlePixelsChange(): string
         deleteMetaToken();
     }
 
-    finish(
-        activePixels() === []
-            ? 'Salvo! Nenhum pixel está ativo na página agora.'
-            : 'Pixels salvos! Eles já valem na página.',
-        'pixels'
-    );
+    finish(savedPixelsMessage($before, $pixels), 'pixels');
+}
+
+/** Says what is valid now, one platform at a time. */
+function savedPixelsMessage(array $before, array $after): string
+{
+    $sentences = [];
+
+    foreach (availablePlatforms() as $platform => $settings) {
+        if (isset($after[$platform])) {
+            $sentences[] = $settings['name']
+                . ($after[$platform]['active'] ? ' está rodando na página.' : ' está pausado e não mede nada.');
+        } elseif (isset($before[$platform])) {
+            $sentences[] = $settings['name'] . ' foi removido e não mede nada.';
+        }
+    }
+
+    return 'Salvo! ' . ($sentences === [] ? 'Nenhum pixel tem ID ainda.' : implode(' ', $sentences));
 }
 
 function pixelIdError(string $platform, string $label, string $typed): string
@@ -202,6 +220,7 @@ try {
 
     if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $action = postText('action');
+        $errorCard = $action === 'change_pixels' && canManagePixels() ? 'pixels' : 'group';
 
         if (!hasValidCsrfToken()) {
             $error = 'A página ficou aberta por muito tempo. Tente de novo.';
@@ -218,7 +237,6 @@ try {
             $error = handleLinkChange();
             $urlToConfirm = $error === null ? validateInviteUrl(postText('url')) : null;
         } elseif ($action === 'change_pixels' && canManagePixels() && (!mustChangePassword() || isSupport())) {
-            $errorCard = 'pixels';
             $error = handlePixelsChange();
         }
     }

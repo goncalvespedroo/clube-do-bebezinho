@@ -41,7 +41,7 @@ function renderPage(string $title, string $body): void
   <link rel="icon" type="image/png" href="/images/favicon.png">
   <link rel="stylesheet" href="<?= e(assetUrl('/styles/brand.css')) ?>">
   <link rel="stylesheet" href="<?= e(assetUrl('/styles/panel.css')) ?>">
-  <script src="/admin/panel.js" defer></script>
+  <script src="<?= e(assetUrl('/admin/panel.js')) ?>" defer></script>
 </head>
 <body>
   <main>

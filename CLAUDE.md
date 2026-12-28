@@ -122,6 +122,10 @@ Pensado para uma pessoa leiga, usando o celular. Três telas; a inicial tem um c
 2. **Painel**, com dois cards.
    - **Grupo do WhatsApp**: mostra o link atual, um campo para o novo e o botão Salvar. Confirma o sucesso com clareza e oferece "Testar link".
    - **Pixels**: um ID e um liga/desliga por plataforma, e "Testar pixels". A cliente só vê com `PIXELS_PANEL = true` em `_lib/config.php`; o suporte vê sempre. Mostra só as plataformas de `PIXEL_OPTIONS`, que não muda quem vê o card. Conferir a permissão também ao salvar.
+     - A chave mostra a escolha ("Ligado" ou "Pausado"); o selo mostra o que está salvo e vale na página. Nada vale antes de salvar.
+     - Os campos são sempre editáveis, com a chave ligada ou não. Pausar guarda o ID e o token. Ligar sem ID é recusado.
+     - Depois de um erro, manter o que foi digitado, menos o token.
+     - O aviso de alterações não salvas fica em `admin/panel.js`. Sem JavaScript, o formulário funciona e a chave diz "Ligar".
 3. **Trocar senha**: senha atual, nova senha e confirmação.
 
 Regras:

@@ -309,7 +309,7 @@ describe("/admin/", () => {
     const owner = new Visitor();
     const response = await owner.open();
     assert.match(response.headers.get("content-security-policy") ?? "", /script-src 'self'/);
-    assert.match(owner.html, /src="\/admin\/panel\.js"/);
+    assert.match(owner.html, /src="\/admin\/panel\.js\?v=\d+"/);
     assert.equal(owner.html.match(/data-toggle-password/g)?.length, 1);
 
     await owner.login(firstPassword);
@@ -427,6 +427,11 @@ describe("pixels", () => {
     const text = readFileSync(config, "utf8");
     writeFileSync(config, text.replace(/PIXELS_PANEL = \w+;/, `PIXELS_PANEL = ${String(isOn)};`));
   };
+  /** The saved situation shown under the name of the platform. */
+  const status = (visitor: Visitor, platform: string) =>
+    new RegExp(`id="${platform}_status"[^>]*>([^<]*)<`).exec(visitor.html)?.[1];
+  const isOn = (visitor: Visitor, platform: string) =>
+    new RegExp(`name="${platform}_active"[^>]* checked`).test(visitor.html);
   const save = async (fields: Record<string, string>, csrf?: string, password = firstPassword) => {
     const owner = new Visitor();
     await owner.login(password);
@@ -455,7 +460,7 @@ describe("pixels", () => {
     enableSupport();
     const pedro = await save({ meta_id: all.meta, meta_active: "1" }, undefined, supportPassword);
     disableSupport();
-    assert.match(pedro.html, /Pixels salvos!/);
+    assert.match(pedro.html, /Salvo! Meta está rodando na página\./);
     assert.deepEqual(await publicPixels(), { meta: all.meta });
   });
 
@@ -478,22 +483,99 @@ describe("pixels", () => {
       google_id: all.google,
       google_active: "1",
     });
-    assert.match(owner.html, /Pixels salvos!/);
+    for (const name of ["Meta", "TikTok", "Google Analytics"]) {
+      assert.ok(owner.html.includes(`${name} está rodando na página.`), name);
+    }
     assert.match(owner.html, /Testar pixels/);
     assert.deepEqual(await publicPixels(), all);
   });
 
   it("keeps the ID of a pixel turned off, without publishing it", async () => {
     const owner = await save({ meta_id: all.meta });
-    assert.match(owner.html, /Nenhum pixel está ativo/);
+    assert.match(owner.html, /Salvo! Meta está pausado e não mede nada\./);
     assert.ok(owner.html.includes(`value="${all.meta}"`));
     assert.deepEqual(await publicPixels(), {});
   });
 
   it("removes a pixel when its ID is erased", async () => {
     await save({ meta_id: all.meta, meta_active: "1" });
-    await save({ meta_id: "", meta_active: "1" });
+    const owner = await save({ meta_id: "" });
+    assert.match(owner.html, /Meta foi removido e não mede nada\./);
     assert.deepEqual(await publicPixels(), {});
+    assert.equal(status(owner, "meta"), "Sem ID");
+  });
+
+  it("shows what is valid on the page now, not what is typed", async () => {
+    writeStorage("pixels.json", {
+      meta: { id: all.meta, active: true },
+      tiktok: { id: all.tiktok, active: false },
+    });
+    const owner = new Visitor();
+    await owner.login(firstPassword);
+    const statuses = () => allPlatforms.map((platform) => status(owner, platform));
+    const saved = ["Rodando na página", "Pausado, não está medindo", "Sem ID"];
+    assert.deepEqual(statuses(), saved);
+    assert.deepEqual(
+      allPlatforms.map((platform) => isOn(owner, platform)),
+      [true, false, false],
+    );
+
+    // Refused: the switches stay as she left them, and the status still tells the truth.
+    await owner.submit("change_pixels", {
+      meta_id: all.meta,
+      tiktok_id: "wrong",
+      tiktok_active: "1",
+      google_id: all.google,
+    });
+    assert.deepEqual(statuses(), saved);
+    assert.deepEqual(
+      allPlatforms.map((platform) => isOn(owner, platform)),
+      [false, true, false],
+    );
+    assert.match(owner.html, /name="tiktok_id" value="wrong"/);
+    assert.ok(owner.html.includes(`name="google_id" value="${all.google}"`));
+  });
+
+  it("lets a paused pixel be edited, and turned on later without pasting it again", async () => {
+    await save({ meta_id: "111111111111111" });
+    const owner = await save({ meta_id: all.meta });
+    assert.equal(status(owner, "meta"), "Pausado, não está medindo");
+    assert.doesNotMatch(owner.html, /readonly|disabled/);
+    assert.deepEqual(await publicPixels(), {});
+
+    const field = /name="meta_id" value="([^"]*)"/.exec(owner.html)?.[1] ?? "";
+    await owner.submit("change_pixels", { meta_id: field, meta_active: "1" });
+    assert.equal(status(owner, "meta"), "Rodando na página");
+    assert.deepEqual(await publicPixels(), { meta: all.meta });
+  });
+
+  it("refuses to turn on a pixel without an ID, and changes nothing", async () => {
+    await save({ meta_id: all.meta, meta_active: "1" });
+    const owner = await save({ meta_id: " ", meta_active: "1", tiktok_id: all.tiktok });
+    assert.match(owner.html, /Cole o ID da Meta para ligar o pixel, ou deixe pausado\./);
+    assert.ok(isOn(owner, "meta"));
+    assert.deepEqual(await publicPixels(), { meta: all.meta });
+    assert.equal(status(owner, "tiktok"), "Sem ID");
+
+    const other = await save({ meta_id: all.meta, meta_active: "1", tiktok_active: "1" });
+    assert.match(other.html, /Cole o ID do TikTok para ligar o pixel/);
+  });
+
+  it("keeps the form and shows the error in its own card when the page expired", async () => {
+    const owner = await save({ meta_id: all.meta, meta_active: "1" }, "wrong");
+    const card = owner.html.slice(owner.html.indexOf('id="pixels"'));
+    assert.match(card, /A página ficou aberta por muito tempo/);
+    assert.ok(card.includes(`name="meta_id" value="${all.meta}"`));
+    assert.ok(isOn(owner, "meta"));
+  });
+
+  it("tells the truth without JavaScript, and never runs an old or inline script", async () => {
+    const owner = await save({ meta_id: all.meta });
+    const text = /data-switch-text>([^<]*)</.exec(owner.html)?.[1];
+    assert.equal(text, "Ligar");
+    assert.match(owner.html, /<script src="\/admin\/panel\.js\?v=\d+" defer><\/script>/);
+    assert.equal(owner.html.match(/<script/g)?.length, 1);
+    assert.match(owner.html, /role="switch"[^>]*aria-labelledby="meta_name meta_switch"/);
   });
 
   it("refuses a wrong ID and changes nothing", async () => {
@@ -577,7 +659,7 @@ describe("plataformas do site (PIXEL_OPTIONS)", () => {
       tiktok_active: "1",
       google_id: "not an ID",
     });
-    assert.match(pedro.html, /Pixels salvos!/);
+    assert.match(pedro.html, /Salvo! Meta está rodando na página\.</);
     assert.deepEqual(Object.keys(savedPixels()).sort(), ["meta", "updatedAt"]);
   });
 
@@ -588,7 +670,7 @@ describe("plataformas do site (PIXEL_OPTIONS)", () => {
     writeStorage("pixels.json", { meta: { id: ids.meta, active: true }, tiktok, google });
     const pedro = await support();
     await pedro.submit("change_pixels", { tiktok_id: "", google_id: "G-OTHER12345" });
-    assert.match(pedro.html, /Nenhum pixel está ativo/);
+    assert.match(pedro.html, /Salvo! Meta foi removido e não mede nada\.</);
     const saved = savedPixels();
     assert.deepEqual(
       [saved["meta"], saved["tiktok"], saved["google"]],
@@ -728,7 +810,7 @@ describe("Lead pelo servidor", () => {
         tiktok_id: "C4ABCDEFGHIJ12345678",
         tiktok_active: "1",
       });
-      assert.match(pedro.html, /Pixels salvos!/);
+      assert.match(pedro.html, /Salvo! TikTok está rodando na página\.</);
       assert.doesNotMatch(pedro.html, /name="codigo"/);
       assert.deepEqual(savedToken(), { pixelId: pixel, token });
 
@@ -816,6 +898,30 @@ describe("Lead pelo servidor", () => {
     assert.equal(await lead(), "sent");
     await pedro.submit("change_pixels", { ...fields, remove_meta_token: "1" });
     assert.equal(savedToken(), null);
+  });
+
+  it("keeps the token while the pixel is paused", async () => {
+    const pedro = new Visitor();
+    await pedro.login(supportPassword);
+    await pedro.submit("change_pixels", { meta_id: pixel });
+    assert.match(pedro.html, /Token salvo/);
+    assert.deepEqual(savedToken(), { pixelId: pixel, token });
+    assert.equal(await lead(), "off");
+    await pedro.submit("change_pixels", { meta_id: pixel, meta_active: "1" });
+    assert.equal(await lead(), "sent");
+    assert.ok(!pedro.html.includes(token));
+  });
+
+  it("never brings a typed token back after an error", async () => {
+    const pedro = new Visitor();
+    await pedro.login(supportPassword);
+    const typed = "Z".repeat(80);
+    await pedro.submit("change_pixels", { meta_id: "abc", meta_token: typed });
+    assert.match(pedro.html, /Confira se copiou/);
+    assert.ok(!pedro.html.includes(typed));
+    await pedro.submit("change_pixels", { meta_id: pixel, meta_token: typed }, "wrong");
+    assert.match(pedro.html, /A página ficou aberta/);
+    assert.ok(!pedro.html.includes(typed));
   });
 
   it("drops the token when the pixel ID changes", async () => {

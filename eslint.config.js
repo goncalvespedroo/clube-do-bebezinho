@@ -10,6 +10,6 @@ export default defineConfig(
   ...astro.configs.recommended,
   {
     files: ["public/admin/panel.js"],
-    languageOptions: { globals: { document: "readonly" } },
+    languageOptions: { globals: { document: "readonly", window: "readonly" } },
   },
 );

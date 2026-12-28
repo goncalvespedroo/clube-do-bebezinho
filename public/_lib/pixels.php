@@ -6,20 +6,23 @@ declare(strict_types=1);
 const PIXEL_PLATFORMS = [
     'meta' => [
         'label' => 'Meta (Facebook e Instagram)',
+        'name' => 'Meta',
+        'idOf' => 'ID da Meta',
         'pattern' => '/^\d{10,20}$/D',
-        'placeholder' => '123456789012345',
         'hint' => 'Só números. Fica no Gerenciador de Eventos da Meta.',
     ],
     'tiktok' => [
         'label' => 'TikTok',
+        'name' => 'TikTok',
+        'idOf' => 'ID do TikTok',
         'pattern' => '/^[A-Z0-9]{15,30}$/D',
-        'placeholder' => 'C4ABCDEFGHIJ12345678',
         'hint' => 'Letras e números. Fica no Gerenciador de Eventos do TikTok.',
     ],
     'google' => [
         'label' => 'Google Analytics',
+        'name' => 'Google Analytics',
+        'idOf' => 'ID do Google Analytics',
         'pattern' => '/^G-[A-Z0-9]{6,14}$/D',
-        'placeholder' => 'G-ABC1234567',
         'hint' => 'Começa com G-. Fica no fluxo de dados do Google Analytics.',
     ],
 ];

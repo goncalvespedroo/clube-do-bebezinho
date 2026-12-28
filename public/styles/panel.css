@@ -229,20 +229,63 @@ input::placeholder {
   color: #14532d;
 }
 
-fieldset.pixel {
+.pixel {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  min-width: 0;
-  margin: 0;
-  padding: 0 0 14px;
-  border: 0;
-  border-bottom: 1px solid var(--brand-line);
+  padding: 12px;
+  border: 1px solid var(--brand-line);
+  border-radius: 14px;
 }
 
-.pixel legend {
-  padding: 0;
-  font-size: 17px;
+/* Follows the switch. The fields keep their own background and border, so they still look editable. */
+.pixel:has([role="switch"]:not(:checked)) {
+  background: var(--brand-peach);
+}
+
+.pixel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.pixel-header h3 {
+  font-size: 16px;
+}
+
+.pixel-header .switch {
+  flex: none;
+  gap: 8px;
+}
+
+/* Room for the longest text, so nothing moves when the switch changes. */
+.pixel-header .switch span {
+  min-width: 64px;
+}
+
+.card p.pixel-status {
+  align-self: flex-start;
+  padding: 3px 12px;
+  border: 1px solid var(--brand-muted);
+  border-radius: 99px;
+  background: var(--brand-surface);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.card p.pixel-status.running {
+  border-color: #14532d;
+  background: #e4f6ea;
+  color: #14532d;
+}
+
+.card p.unsaved:not(:empty) {
+  margin-bottom: 10px;
+  padding: 12px 14px;
+  border: 2px dashed var(--brand-accent);
+  border-radius: 10px;
+  color: var(--brand-ink);
   font-weight: 700;
 }
 

@@ -32,7 +32,11 @@ npm test                             # os testes do painel usam o PHP; PHP_BIN a
 
 ## Pixels
 
-Em `/admin/`, no card **Pixels**, cole o ID de cada plataforma e salve. Vale na hora, sem build. A página mede a visita e o toque no botão (`Lead`; no Google, `generate_lead`). **Testar pixels** abre a página mostrando o que carregou e o que foi enviado; o teste envia eventos de verdade.
+Em `/admin/`, no card **Pixels**, cole o ID de cada plataforma, ligue a chave e salve. Vale na hora, sem build.
+
+A chave é a sua escolha; o selo abaixo do nome é o que vale na página agora: **Rodando na página**, **Pausado, não está medindo** ou **Sem ID**. Ele só muda depois de **Salvar pixels**. Pausar guarda o ID e o token, então dá para colar o ID hoje e ligar depois. Para remover, apague o ID, deixe pausado e salve.
+
+A página mede a visita e o toque no botão (`Lead`; no Google, `generate_lead`). **Testar pixels** abre a página mostrando o que carregou e o que foi enviado; o teste envia eventos de verdade.
 
 ### Quais plataformas aparecem
 
