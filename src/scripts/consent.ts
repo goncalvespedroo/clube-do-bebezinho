@@ -3,7 +3,7 @@ export type Consent = "accepted" | "refused";
 const KEY = "cookie-consent";
 const TRACKING_COOKIE = /^(_fbp|_fbc|_ttp|_tt_enable_cookie|_ga.*|ttcsid.*)$/;
 
-/** Private browsing may block the storage: the notice then shows again on the next visit. */
+/** Null when nothing was chosen, or when private browsing blocks the storage. */
 export function readConsent(): Consent | null {
   try {
     const value = localStorage.getItem(KEY);

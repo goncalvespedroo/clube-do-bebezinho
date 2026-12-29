@@ -94,13 +94,13 @@ Ordem dos blocos:
 - O suporte vê e troca todas as plataformas. A cliente só vê as que o suporte liberar no painel, uma a uma; por padrão, nenhuma. A escolha fica em `storage/pixel-access.json`.
 - Liberar não liga nem desliga: pixel que a cliente não vê continua medindo, e o que ela salva nunca mexe nele. O token é sempre só do suporte.
 - Aceitar só o ID, validado por plataforma em `_lib/pixels.php`. Nunca aceitar código ou script colado.
-- Nenhum script de pixel carrega sem ID ligado no painel **e** aceite no aviso de cookies. O link "Cookies" no rodapé permite mudar a escolha.
+- Nenhum script de pixel carrega sem ID ligado no painel. A página não pede aceite de cookies, por exigência da cliente. O link "Cookies" no rodapé permite desativar, e quem desativou continua sem pixel.
 - Visita ao carregar; `Lead` no clique do botão, uma vez por clique (`generate_lead` no Google).
 - Depois do evento, esperar cerca de 300 ms antes de navegar, para o envio não se perder.
 - O botão é um link real (`<a href="/entrar/">`). Se o pixel, `/medicao/` ou o JavaScript falhar, ele continua funcionando.
 - `/?teste-pixels=1` mostra o que carregou e o que foi disparado, e não sai da página.
 - Nunca redirecionar para o grupo sem clique.
-- Com token da Meta salvo, o `Lead` sai também pelo servidor (`/medicao/lead/`), com o mesmo `event_id` do navegador, só depois do aceite e sem atrasar a ida ao grupo.
+- Com token da Meta salvo, o `Lead` sai também pelo servidor (`/medicao/lead/`), com o mesmo `event_id` do navegador, nunca para quem desativou os cookies e sem atrasar a ida ao grupo.
 - O token é secreto: só o suporte cadastra, fica em `storage/meta-token.json` e nunca aparece na tela, em `/medicao/`, no log nem no Git.
 
 ## `/entrar/`

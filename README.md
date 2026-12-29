@@ -52,7 +52,7 @@ O token é secreto: fica em `storage/meta-token.json`, nunca volta para a tela e
 
 ### Cookies
 
-Com algum pixel ligado, a página mostra o aviso de cookies e só mede quem aceita. Os IDs ficam em `storage/pixels.json`.
+Com algum pixel ligado, a página mede as visitas sem perguntar antes. O link "Cookies" no rodapé permite desativar, e a escolha fica salva no navegador. Os IDs ficam em `storage/pixels.json`.
 
 ## Senha esquecida
 
