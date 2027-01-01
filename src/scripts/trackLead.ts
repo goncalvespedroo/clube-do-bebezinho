@@ -1,5 +1,7 @@
 /** Time given to the pixel request before the browser leaves the page. */
 export const NAVIGATION_DELAY_MS = 300;
+/** On a slow network the pixel may still be loading: the visitor never waits more than this. */
+export const MAX_NAVIGATION_DELAY_MS = 1000;
 
 export interface LeadClick {
   isPlainClick: boolean;
@@ -7,7 +9,8 @@ export interface LeadClick {
 }
 
 export interface LeadHandlerOptions {
-  track: (() => void) | undefined;
+  /** May return a promise that ends when the pixels are able to send. */
+  track: (() => unknown) | undefined;
   navigate: () => void;
   delay?: (callback: () => void, ms: number) => void;
 }
@@ -34,13 +37,24 @@ export function createLeadHandler(): LeadHandler {
       if (click.isPlainClick) {
         click.preventDefault();
         isLeaving = true;
-        delay(navigate, NAVIGATION_DELAY_MS);
       }
 
+      let hasLeft = !click.isPlainClick;
+      const leave = () => {
+        if (hasLeft) return;
+        hasLeft = true;
+        navigate();
+      };
+      const leaveSoon = () => {
+        delay(leave, NAVIGATION_DELAY_MS);
+      };
+
+      // A broken pixel must never keep the visitor out of the group.
+      delay(leave, MAX_NAVIGATION_DELAY_MS);
       try {
-        track();
+        Promise.resolve(track()).then(leaveSoon, leaveSoon);
       } catch {
-        // A broken pixel must never keep the visitor out of the group.
+        leaveSoon();
       }
     },
     reset() {

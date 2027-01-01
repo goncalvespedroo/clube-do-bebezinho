@@ -1,0 +1,38 @@
+---
+import { site } from "../config/site.ts";
+import Base from "../layouts/Base.astro";
+
+const { name } = site;
+---
+
+<Base
+  title={`Privacidade | ${name}`}
+  description={`O que a página do ${name} coleta e para quê.`}
+  path="/privacidade/"
+>
+  <main class="mx-auto max-w-[560px] px-5 py-8">
+    <h1 class="font-display text-[28px] leading-tight font-extrabold">Privacidade</h1>
+
+    <h2 class="font-display mt-5 text-[20px] font-bold">O que coletamos</h2>
+    <p class="text-muted">
+      Registramos quando você abre a página e quando toca no botão para entrar no grupo. Junto vão o
+      seu endereço IP, dados do aparelho e do navegador, cookies da Meta e, se você veio de um
+      anúncio, o código desse anúncio. Não pedimos nome, telefone nem e-mail nesta página.
+    </p>
+
+    <h2 class="font-display mt-5 text-[20px] font-bold">Para onde vai</h2>
+    <p class="text-muted">
+      Esses dados são enviados à Meta, empresa dona do Facebook, do Instagram e do WhatsApp.
+    </p>
+
+    <h2 class="font-display mt-5 text-[20px] font-bold">Para quê</h2>
+    <p class="text-muted">
+      Para saber quais anúncios funcionam e mostrar os próximos a quem pode se interessar pelo
+      grupo.
+    </p>
+
+    <a href="/" class="text-ink mt-6 inline-flex min-h-12 items-center underline">
+      Voltar para a página
+    </a>
+  </main>
+</Base>

@@ -1,29 +1,4 @@
----
-const buttonClass =
-  "border-accent min-h-12 flex-1 cursor-pointer rounded-full border-2 px-4 font-bold text-ink";
----
-
-{/* Both start hidden: the first opens from the footer link, the second from the pixel test. */}
-<section
-  data-cookie-notice
-  hidden
-  aria-label="Opções de cookies"
-  class="bg-surface border-line fixed inset-x-3 bottom-3 z-10 mx-auto max-w-[520px] rounded-[20px] border p-4 shadow-[0_8px_30px_rgba(71,25,5,0.22)]"
->
-  <p class="text-muted font-normal">
-    Usamos cookies para medir nossos anúncios no <span data-cookie-vendors></span>. Você pode
-    desativar e entrar no grupo do mesmo jeito.
-  </p>
-  <div class="mt-3 flex gap-3">
-    <button type="button" data-cookie-choice="refused" class={buttonClass}>
-      Desativar
-    </button>
-    <button type="button" data-cookie-choice="accepted" class={buttonClass}>
-      Permitir
-    </button>
-  </div>
-</section>
-
+{/* Starts hidden: only the pixel test opens it. */}
 <section
   data-pixel-test
   hidden
@@ -37,12 +12,7 @@ const buttonClass =
 </section>
 
 <script>
-  import {
-    clearTrackingCookies,
-    readConsent,
-    saveConsent,
-    type Consent,
-  } from "../scripts/consent.ts";
+  import { hasRefusedCookies } from "../scripts/consent.ts";
   import { setLeadTracker } from "../scripts/leadTracker.ts";
   import {
     createEventId,
@@ -111,7 +81,7 @@ const buttonClass =
     setLeadTracker(
       () => {
         const eventId = createEventId();
-        trackLead(eventId);
+        void trackLead(eventId);
         if (!ids.meta) return;
         serverRow.textContent = "Facebook pelo servidor: enviando…";
         list.append(serverRow);
@@ -123,51 +93,31 @@ const buttonClass =
     );
   }
 
-  function startVisit(ids: PixelIds) {
-    const notice = find("[data-cookie-notice]");
-    const vendors = find("[data-cookie-vendors]");
-    const reopen = find("[data-cookie-settings]");
-    const platforms = activePlatforms(ids);
-    if (!notice || !vendors || !reopen || platforms.length === 0) return;
+  function startVisit() {
+    if (hasRefusedCookies()) return;
 
-    let isRunning = false;
-    const apply = (consent: Consent) => {
-      if (consent === "accepted" && !isRunning) {
-        isRunning = true;
-        const trackLead = startPixels(ids);
-        setLeadTracker(() => {
-          const eventId = createEventId();
-          if (ids.meta) sendServerLead(eventId);
-          trackLead(eventId);
-        });
-      } else if (consent === "refused" && isRunning) {
-        // A running pixel cannot be unloaded, so the page starts over without it.
-        clearTrackingCookies();
-        location.reload();
-      }
-    };
-
-    vendors.textContent = new Intl.ListFormat("pt-BR", { type: "conjunction" }).format(
-      platforms.map((platform) => names[platform]),
-    );
-    reopen.hidden = false;
-    reopen.addEventListener("click", () => {
-      notice.hidden = false;
-      notice.querySelector("button")?.focus();
+    const pixels = fetchPixelIds().then((ids) => {
+      // Nothing to measure: the button goes back to being a plain link.
+      if (ids && activePlatforms(ids).length === 0) setLeadTracker(undefined);
+      return startPixels(ids ?? {});
     });
-    for (const button of notice.querySelectorAll<HTMLElement>("[data-cookie-choice]")) {
-      button.addEventListener("click", () => {
-        const consent = button.dataset["cookieChoice"] === "accepted" ? "accepted" : "refused";
-        saveConsent(consent);
-        notice.hidden = true;
-        apply(consent);
-      });
-    }
 
-    // Pixels run without asking first. Whoever turned them off stays without them.
-    apply(readConsent() ?? "accepted");
+    // Set before the IDs arrive, so an early tap counts too. The server knows if Meta is on.
+    setLeadTracker(async () => {
+      const eventId = createEventId();
+      sendServerLead(eventId);
+      const trackLead = await pixels;
+      await trackLead(eventId);
+    });
   }
 
-  const isTest = new URLSearchParams(location.search).has("teste-pixels");
-  void fetchPixelIds().then(isTest ? startTest : startVisit);
+  if (new URLSearchParams(location.search).has("teste-pixels")) {
+    void fetchPixelIds().then((ids) => {
+      startTest(ids ?? {});
+      window.releaseEarlyTap?.();
+    });
+  } else {
+    startVisit();
+    window.releaseEarlyTap?.();
+  }
 </script>

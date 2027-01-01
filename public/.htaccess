@@ -2,6 +2,8 @@ Options -Indexes
 
 <IfModule mod_rewrite.c>
   RewriteEngine On
+  # LiteSpeed stops PHP when the visitor leaves, and the Lead must still go out.
+  RewriteRule ^medicao/lead/ - [E=noabort:1]
   RewriteCond %{HTTPS} !=on
   RewriteCond %{HTTP:X-Forwarded-Proto} !=https
   RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L]

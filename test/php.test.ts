@@ -713,6 +713,7 @@ describe("Lead pelo servidor", () => {
   const config = join(root, "public_html", "_lib", "config.php");
   const received: { url: string; body: Record<string, unknown> }[] = [];
   let answer: unknown;
+  let failures = 0;
   let meta: Server;
 
   before(async () => {
@@ -725,6 +726,12 @@ describe("Lead pelo servidor", () => {
           url: request.url ?? "",
           body: JSON.parse(text) as Record<string, unknown>,
         });
+        if (failures > 0) {
+          failures--;
+          response.statusCode = 503;
+          response.end("unavailable");
+          return;
+        }
         response.end(JSON.stringify(answer));
       });
     });
@@ -742,6 +749,7 @@ describe("Lead pelo servidor", () => {
   });
   beforeEach(() => {
     received.length = 0;
+    failures = 0;
     answer = { events_received: 1 };
     writeStorage("pixels.json", { meta: { id: pixel, active: true } });
     writeStorage("meta-token.json", { pixelId: pixel, token });
@@ -854,6 +862,18 @@ describe("Lead pelo servidor", () => {
     assert.equal(await lead({ event_id: "<x>" }), "refused");
     assert.equal((await fetch(`${origin}/medicao/lead/`)).status, 403);
     assert.equal(received.length, 0);
+  });
+
+  it("tries again with the same ID when Meta fails for a moment, and then gives up", async () => {
+    failures = 2;
+    assert.equal(await lead(), "sent");
+    const ids = received.map(({ body }) => (body["data"] as { event_id: string }[])[0]?.event_id);
+    assert.deepEqual(ids, [eventId, eventId, eventId]);
+
+    received.length = 0;
+    failures = 99;
+    assert.equal(await lead(), "rejected");
+    assert.equal(received.length, 3);
   });
 
   it("explains why Meta refused", async () => {

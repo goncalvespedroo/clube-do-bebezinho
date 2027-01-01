@@ -116,15 +116,29 @@ function sendMetaLead(string $pixelId, string $token, string $eventId, string $c
         CURLOPT_CONNECTTIMEOUT => 3,
         CURLOPT_TIMEOUT => 5,
     ]);
-    $response = curl_exec($request);
+
+    // Meta counts the repeated event ID once, so trying again never duplicates the lead.
+    for ($try = 1; $try <= META_LEAD_TRIES; $try++) {
+        $response = curl_exec($request);
+        $answer = is_string($response) ? json_decode($response, true) : null;
+        $isTemporary = !is_array($answer)
+            || curl_getinfo($request, CURLINFO_RESPONSE_CODE) >= 500
+            || ($answer['error']['is_transient'] ?? false) === true;
+
+        if (!$isTemporary) {
+            break;
+        }
+
+        if ($try < META_LEAD_TRIES) {
+            sleep(1);
+        }
+    }
 
     if (!is_string($response)) {
         error_log('Meta lead: connection error ' . curl_errno($request));
 
         return 'unreachable';
     }
-
-    $answer = json_decode($response, true);
 
     if (($answer['events_received'] ?? 0) === 1) {
         return 'sent';

@@ -1,6 +1,6 @@
 export interface LeadTracker {
-  /** undefined until a pixel is running: the button is then a plain link. */
-  track: (() => void) | undefined;
+  /** undefined when there is nothing to measure: the button is then a plain link. */
+  track: (() => unknown) | undefined;
   /** True only in the pixel test, so its result stays on screen. */
   staysOnPage: boolean;
 }

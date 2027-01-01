@@ -13,7 +13,7 @@ const noindex = '<meta name="robots" content="noindex">';
 function addBase(text: string): string {
   return text
     .replaceAll(`${site.url}/`, `${target.origin}${base}/`)
-    .replace(/(["'(])\/(images|fonts|styles|_astro|entrar)\//g, `$1${base}/$2/`);
+    .replace(/(["'(])\/(images|fonts|styles|_astro|entrar|privacidade)\//g, `$1${base}/$2/`);
 }
 
 rmSync("preview", { recursive: true, force: true });
@@ -26,6 +26,12 @@ for (const folder of ["images", "fonts", "styles", "_astro"]) {
 
 const page = readFileSync("dist/index.html", "utf8").replace("</head>", `${noindex}</head>`);
 writeFileSync("preview/index.html", addBase(page));
+const privacyPage = readFileSync("dist/privacidade/index.html", "utf8");
+mkdirSync("preview/privacidade");
+writeFileSync(
+  "preview/privacidade/index.html",
+  addBase(privacyPage.replace("</head>", `${noindex}</head>`)),
+);
 writeFileSync("preview/styles/brand.css", addBase(readFileSync("dist/styles/brand.css", "utf8")));
 
 writeFileSync(

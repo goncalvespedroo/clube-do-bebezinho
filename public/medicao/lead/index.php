@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 require dirname(__DIR__, 2) . '/_lib/bootstrap.php';
 
-/** The page does not call this for visitors who turned the cookies off. */
+/** The page does not call this for visitors who had refused the cookies. */
 function handleLead(): string
 {
     $origin = $_SERVER['HTTP_ORIGIN'] ?? '';

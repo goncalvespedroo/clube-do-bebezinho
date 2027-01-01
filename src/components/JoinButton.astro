@@ -17,6 +17,35 @@ import { site } from "../config/site.ts";
   <span class="pt-[0.15em]">{site.button}</span>
 </a>
 
+{/* Runs with the HTML, before the modules: without it, an early tap would leave without a Lead. */}
+<script is:inline>
+  (function () {
+    const button = document.querySelector("[data-join-button]");
+    let timer;
+    function hold(event) {
+      if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      timer = timer || setTimeout(leave, 1000);
+    }
+    // The scripts are late or broken: the visitor enters the group anyway.
+    function leave() {
+      location.assign(button.href);
+    }
+    button.addEventListener("click", hold);
+    window.releaseEarlyTap = function () {
+      button.removeEventListener("click", hold);
+      window.releaseEarlyTap = undefined;
+      if (!timer) return;
+      clearTimeout(timer);
+      button.click();
+    };
+    // Every module has run or failed by now.
+    window.addEventListener("load", function () {
+      if (window.releaseEarlyTap) window.releaseEarlyTap();
+    });
+  })();
+</script>
+
 <script>
   import { leadTracker } from "../scripts/leadTracker.ts";
   import { createLeadHandler } from "../scripts/trackLead.ts";
@@ -44,8 +73,11 @@ import { site } from "../config/site.ts";
     );
   });
 
-  // Coming back from WhatsApp may restore this page from the browser cache.
-  window.addEventListener("pageshow", () => {
-    lead.reset();
+  // Coming back from WhatsApp: the page was restored from the cache, or never left the screen.
+  window.addEventListener("pageshow", (event) => {
+    if (event.persisted) lead.reset();
+  });
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") lead.reset();
   });
 </script>

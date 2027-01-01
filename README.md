@@ -50,9 +50,9 @@ No acesso de suporte, o card **Pixels** tem o campo do token, gerado no Gerencia
 
 O token é secreto: fica em `storage/meta-token.json`, nunca volta para a tela e vale para um pixel só. Trocar o ID da Meta apaga o token. A versão da API fica em `META_GRAPH_URL`, em `public/_lib/config.php`.
 
-### Cookies
+### Privacidade
 
-Com algum pixel ligado, a página mede as visitas sem perguntar antes. O link "Cookies" no rodapé permite desativar, e a escolha fica salva no navegador. Os IDs ficam em `storage/pixels.json`.
+Com algum pixel ligado, a página mede as visitas sem perguntar antes. Quem recusou no aviso antigo continua sem medição naquele navegador. O link "Privacidade" no rodapé explica o que é coletado. Os IDs ficam em `storage/pixels.json`.
 
 ## Senha esquecida
 

@@ -1,10 +1,16 @@
 ---
 import "../styles/global.css";
-import PixelManager from "../components/PixelManager.astro";
 import { site } from "../config/site.ts";
 
-const { title, description, name } = site;
-const pageUrl = new URL("/", site.url).href;
+interface Props {
+  title?: string;
+  description?: string;
+  path?: string;
+}
+
+const { title = site.title, description = site.description, path = "/" } = Astro.props;
+const { name } = site;
+const pageUrl = new URL(path, site.url).href;
 const imageUrl = new URL("/images/og-image.jpg", site.url).href;
 ---
 
@@ -38,6 +44,5 @@ const imageUrl = new URL("/images/og-image.jpg", site.url).href;
   </head>
   <body>
     <slot />
-    <PixelManager />
   </body>
 </html>

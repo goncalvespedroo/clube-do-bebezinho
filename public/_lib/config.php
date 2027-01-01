@@ -23,6 +23,9 @@ const META_GRAPH_URL = 'https://graph.facebook.com/v27.0';
 const MAX_LEADS_PER_WINDOW = 60;
 const LEAD_WINDOW_SECONDS = 10 * 60;
 
+/** Tries for each lead when Meta does not answer or fails for a moment. */
+const META_LEAD_TRIES = 3;
+
 /** Sits next to the public folder, never inside it. */
 define('STORAGE_DIR', dirname(__DIR__, 2) . '/storage');
 

@@ -1,8 +1,15 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { createLeadHandler, NAVIGATION_DELAY_MS } from "../src/scripts/trackLead.ts";
+import {
+  createLeadHandler,
+  MAX_NAVIGATION_DELAY_MS,
+  NAVIGATION_DELAY_MS,
+} from "../src/scripts/trackLead.ts";
 
-function setup({ isPlainClick = true, track = true as boolean | "broken" } = {}) {
+function setup({
+  isPlainClick = true,
+  track = true as boolean | "broken" | "rejected" | "loading",
+} = {}) {
   const events: string[] = [];
   const pending: { callback: () => void; ms: number }[] = [];
   const handler = createLeadHandler();
@@ -14,6 +21,9 @@ function setup({ isPlainClick = true, track = true as boolean | "broken" } = {})
           ? () => {
               if (track === "broken") throw new Error("pixel failed");
               events.push("lead");
+              if (track === "rejected") return Promise.reject(new Error("pixel failed"));
+              if (track === "loading") return new Promise(() => undefined);
+              return undefined;
             }
           : undefined,
         navigate: () => events.push("navigated"),
@@ -25,12 +35,28 @@ function setup({ isPlainClick = true, track = true as boolean | "broken" } = {})
 }
 
 describe("join button", () => {
-  it("sends Lead and leaves only after the delay", () => {
+  it("sends Lead and leaves once, after the delay", async () => {
     const { events, pending, click } = setup();
     click();
+    await Promise.resolve();
     assert.deepEqual(events, ["prevented", "lead"]);
-    assert.equal(pending[0]?.ms, NAVIGATION_DELAY_MS);
-    pending[0].callback();
+    assert.deepEqual(
+      pending.map(({ ms }) => ms),
+      [MAX_NAVIGATION_DELAY_MS, NAVIGATION_DELAY_MS],
+    );
+    for (const { callback } of pending) callback();
+    assert.deepEqual(events, ["prevented", "lead", "navigated"]);
+  });
+
+  it("does not wait forever for a pixel that is still loading", async () => {
+    const { events, pending, click } = setup({ track: "loading" });
+    click();
+    await Promise.resolve();
+    assert.deepEqual(
+      pending.map(({ ms }) => ms),
+      [MAX_NAVIGATION_DELAY_MS],
+    );
+    pending[0]?.callback();
     assert.equal(events.at(-1), "navigated");
   });
 
@@ -50,16 +76,22 @@ describe("join button", () => {
     assert.deepEqual(events, []);
   });
 
-  it("still navigates when the pixel throws", () => {
-    const { pending, click } = setup({ track: "broken" });
-    click();
-    assert.equal(pending.length, 1);
+  it("still navigates when the pixel fails", async () => {
+    for (const track of ["broken", "rejected"] as const) {
+      const { events, pending, click } = setup({ track });
+      click();
+      await Promise.resolve();
+      await Promise.resolve();
+      assert.equal(pending.at(-1)?.ms, NAVIGATION_DELAY_MS, track);
+      pending.at(-1)?.callback();
+      assert.equal(events.at(-1), "navigated", track);
+    }
   });
 
   it("keeps opening in a new tab with a modifier key", () => {
     const { events, pending, click } = setup({ isPlainClick: false });
     click();
+    for (const { callback } of pending) callback();
     assert.deepEqual(events, ["lead"]);
-    assert.equal(pending.length, 0);
   });
 });

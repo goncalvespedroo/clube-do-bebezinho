@@ -20,11 +20,13 @@ function leadBody(eventId: string, search: URLSearchParams): URLSearchParams {
 
 /** A beacon survives the page change and never delays it. */
 export function sendServerLead(eventId: string): void {
+  const body = leadBody(eventId, new URLSearchParams(location.search));
   try {
-    navigator.sendBeacon(URL_PATH, leadBody(eventId, new URLSearchParams(location.search)));
+    if (navigator.sendBeacon(URL_PATH, body)) return;
   } catch {
-    // The browser event was sent anyway.
+    // Some in-app browsers have no beacon.
   }
+  fetch(URL_PATH, { method: "POST", body, keepalive: true }).catch(() => undefined);
 }
 
 /** Used by the pixel test, which waits for the answer from Meta. */

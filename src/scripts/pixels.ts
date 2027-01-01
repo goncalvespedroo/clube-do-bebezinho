@@ -88,22 +88,26 @@ export function activePlatforms(ids: PixelIds): Platform[] {
   return platforms.filter((platform) => ids[platform]);
 }
 
-/** A page without PHP, a network error or a broken file only means: no pixels. */
-export async function fetchPixelIds(): Promise<PixelIds> {
+/** Null when the IDs could not be read: a page without PHP or a network error. */
+export async function fetchPixelIds(): Promise<PixelIds | null> {
   try {
     const response = await fetch("/medicao/", { cache: "no-store" });
     const data: unknown = response.ok ? await response.json() : null;
-    return typeof data === "object" && data !== null ? data : {};
+    return typeof data === "object" && data !== null ? data : null;
   } catch {
-    return {};
+    return null;
   }
 }
 
-/** Starts every pixel and returns the function that sends the Lead to all of them. */
+/**
+ * Starts every pixel and returns the function that sends the Lead to all of them.
+ * Its promise ends when every script has loaded or failed: until then the Lead is only queued.
+ */
 export function startPixels(
   ids: PixelIds,
   notify: PixelListener = () => undefined,
-): (eventId: string) => void {
+): (eventId: string) => Promise<unknown> {
+  const scripts: Promise<void>[] = [];
   /** One broken pixel must not stop the others. */
   const forEachPixel = (event: PixelEvent, action: (platform: Platform) => void) => {
     for (const platform of activePlatforms(ids)) {
@@ -120,12 +124,18 @@ export function startPixels(
     const script = document.createElement("script");
     script.async = true;
     script.src = pixels[platform].start(ids[platform] ?? "");
-    script.addEventListener("load", () => {
-      notify(platform, "loaded");
-    });
-    script.addEventListener("error", () => {
-      notify(platform, "blocked");
-    });
+    scripts.push(
+      new Promise((resolve) => {
+        script.addEventListener("load", () => {
+          notify(platform, "loaded");
+          resolve();
+        });
+        script.addEventListener("error", () => {
+          notify(platform, "blocked");
+          resolve();
+        });
+      }),
+    );
     document.head.append(script);
   });
 
@@ -133,5 +143,6 @@ export function startPixels(
     forEachPixel("lead", (platform) => {
       pixels[platform].lead(eventId);
     });
+    return Promise.all(scripts);
   };
 }

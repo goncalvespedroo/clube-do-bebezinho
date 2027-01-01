@@ -22,6 +22,8 @@ interface TikTokPixel extends Array<unknown> {
 
 /** Defined by scripts/pixels.ts, only for the platforms turned on in the panel. */
 interface Window {
+  /** Defined by JoinButton: gives back a tap made before the scripts were ready. */
+  releaseEarlyTap?: () => void;
   fbq?: MetaPixel;
   _fbq?: MetaPixel;
   ttq?: TikTokPixel;
